@@ -1,7 +1,8 @@
 # OSINT Tracker
 
-A small local web app that maps **publicly reported** US military deployments and defense news,
-and estimates how each story could move **oil prices** and **US defense stocks**.
+A small local web app that maps **publicly reported** US military deployments, defense news,
+and published **prototype, experimental or unidentified aircraft sightings**,
+and estimates how each story could move **oil prices** and **US defense or aerospace stocks**.
 
 Educational tool built from public news. **Not investment advice.**
 
@@ -37,6 +38,7 @@ Without a key the app tags stories with a keyword model and says so on every tag
   a shipping chokepoint (yellow diamond) or a region-level reported deployment area (purple)
   to see its news, sources and market-impact tags. Quick-jump buttons for Hormuz, Red Sea,
   Taiwan Strait, Europe and Caribbean. Deep links: `/#poi=hormuz`, `/#tab=markets`.
+* **Aircraft sightings** layer: public test areas (Edwards, Palmdale Plant 42, Creech, China Lake, the Nellis range area, Tonopah region, Woomera) with prototype / experimental / unidentified labels and conservative ticker tags. Public reporting only; no live transponder tracking and no site-visit guidance.
 * **Live news** every 15 min from USNI News, US Dept. of War, Defense News and Breaking Defense
   RSS, Google News searches (Reuters, AP, CNBC and others) and the GDELT DOC API. Stories are kept
   only if they mention the military and can be pinned to a place on the map.

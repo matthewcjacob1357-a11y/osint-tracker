@@ -1,4 +1,4 @@
-:root{--bg:#0e1116;--panel:#151a21;--panel2:#1c232c;--line:#2a333f;--text:#e6e9ee;--muted:#8b96a5;--up:#3fb950;--down:#f85149;--neutral:#8b96a5;--base:#58a6ff;--choke:#f0b429;--region:#bc8cff}
+:root{--bg:#0e1116;--panel:#151a21;--panel2:#1c232c;--line:#2a333f;--text:#e6e9ee;--muted:#8b96a5;--up:#3fb950;--down:#f85149;--neutral:#8b96a5;--base:#58a6ff;--choke:#f0b429;--region:#bc8cff;--aircraft:#3ecfcf}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 header{display:flex;align-items:center;gap:16px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel);height:56px}
 .brand{display:flex;flex-direction:column;min-width:230px}.brand b{font-size:16px}.brand span{color:var(--muted);font-size:12px}
@@ -12,7 +12,7 @@ main{display:flex;height:calc(100% - 56px)}
 .jump{display:flex;flex-wrap:wrap;gap:6px}.jump button{background:rgba(21,26,33,.92)}
 .layers{background:rgba(21,26,33,.92);border:1px solid var(--line);border-radius:6px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:12px;font-size:12px}
 .layers label{display:flex;align-items:center;gap:5px;cursor:pointer}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%}.dot.base{background:var(--base)}.dot.chokepoint{background:var(--choke);border-radius:2px;transform:rotate(45deg)}.dot.region{background:var(--region);opacity:.7}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%}.dot.base{background:var(--base)}.dot.chokepoint{background:var(--choke);border-radius:2px;transform:rotate(45deg)}.dot.region{background:var(--region);opacity:.7}.dot.aircraft{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid var(--aircraft);border-radius:0;background:transparent}
 aside{width:440px;max-width:46vw;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column}
 .tabs{display:flex;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;border-radius:0;background:none;padding:10px;color:var(--muted)}.tabs button.active{color:var(--text);box-shadow:inset 0 -2px 0 var(--base)}
 .tab{display:none;overflow-y:auto;padding:12px 14px;flex:1}.tab.active{display:block}
@@ -24,7 +24,7 @@ aside{width:440px;max-width:46vw;border-left:1px solid var(--line);background:va
 .ev p{margin:4px 0;font-size:13px}.ev .why{color:var(--muted);font-size:12px}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .tag{font-size:11px;padding:2px 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted)}
-.tag.up{color:var(--up);border-color:rgba(63,185,80,.5)}.tag.down{color:var(--down);border-color:rgba(248,81,73,.5)}
+.tag.up{color:var(--up);border-color:rgba(63,185,80,.5)}.tag.down{color:var(--down);border-color:rgba(248,81,73,.5)}.tag.aircraft{color:var(--aircraft);border-color:rgba(62,207,207,.5)}.tickers{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.tickers .tag{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .poi-link{cursor:pointer;color:var(--base)}
 .empty{color:var(--muted);padding:20px 0;text-align:center}
 #impact{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:6px;margin-bottom:10px}

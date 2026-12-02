@@ -4,9 +4,11 @@ and their likely effect on oil and defense stocks.
 
 Standard library only: run with `python3 server.py` and open http://127.0.0.1:8787
 
-Scope: public news reporting only, aggregated to region level. This app does
-NOT ingest ADS-B / AIS transponder feeds or produce coordinates of individual
-units. Educational tool, not investment advice.
+Scope: public news reporting only, aggregated to region or public-airfield
+level, including published prototype, experimental and unidentified aircraft
+sightings. This app does NOT ingest ADS-B / AIS transponder feeds or produce
+coordinates of individual units, and it does not provide visit or photography
+guidance for restricted sites. Educational tool, not investment advice.
 """
 import hashlib, html, json, os, re, threading, time, urllib.parse, urllib.request
 import urllib.error
@@ -65,9 +67,23 @@ FEEDS = [
     ("Google News", gnews('"Taiwan Strait" OR "South China Sea" US Navy')),
     ("Google News", gnews('Pentagon contract award OR "arms sale" Lockheed OR RTX OR Northrop')),
     ("Google News", gnews('oil prices Brent military')),
+    ("The Aviationist", "https://theaviationist.com/feed/"),
+    ("The War Zone", "https://www.twz.com/feed"),
+    ("Air & Space Forces", "https://www.airandspaceforces.com/feed/"),
+    ("Aviation Week", "https://aviationweek.com/rss.xml"),
+    ("Google News", gnews('B-21 Raider')),
+    ("Google News", gnews('F-47 OR NGAD aircraft')),
+    ("Google News", gnews('YFQ-42 OR YFQ-44 OR "collaborative combat aircraft" CCA')),
+    ("Google News", gnews('X-plane OR "experimental aircraft" "flight test"')),
+    ("Google News", gnews('hypersonic "test flight" OR HACM OR "hypersonic cruise missile"')),
+    ("Google News", gnews('"mystery aircraft spotted" OR "unidentified aircraft" spotted')),
+    ("Google News", gnews('UAP OR AARO "unidentified anomalous" report')),
 ]
 GDELT_QUERY = ('("US Navy" OR Pentagon OR "carrier strike group" OR "US troops") '
                '(deploy OR deployed OR deployment OR blockade) sourcelang:english')
+AIRCRAFT_GDELT_QUERY = (
+    '(B-21 OR Raider OR "F-47" OR NGAD OR YFQ-42 OR YFQ-44 OR "collaborative combat aircraft" '
+    'OR "mystery aircraft" OR UAP OR AARO OR hypersonic) sourcelang:english')
 
 MARKETS = [
     ("CL=F", "WTI crude (front month)", "oil"),
@@ -78,12 +94,21 @@ MARKETS = [
     ("GD", "General Dynamics", "defense"),
     ("LHX", "L3Harris", "defense"),
     ("ITA", "iShares US Aerospace & Defense ETF", "defense"),
+    ("BA", "Boeing", "aerospace"),
+    ("KTOS", "Kratos Defense & Security", "aerospace"),
+    ("AVAV", "AeroVironment", "aerospace"),
 ]
 
 MILITARY_TERMS = re.compile(r"\b(navy|naval|marine corps|marines|army|air force|pentagon|department of war|"
     r"carrier|strike group|destroyer|warship|amphibious|troops|deploy\w*|military|missile|interceptor|"
     r"blockade|centcom|eucom|indopacom|southcom|africom|fleet|f-35|patriot|arms sale|defense contract|"
-    r"hegseth|nato)\b", re.I)
+    r"hegseth|nato|b-21|raider|f-47|ngad|yfq-?4[24]|collaborative combat|\bcca\b|x-plane|hypersonic|"
+    r"\buap\b|aaro|mystery aircraft|unidentified)\b", re.I)
+AIRCRAFT_TERMS = re.compile(
+    r"\b(b-21|raider|f-47|ngad|yfq-?4[24]|fq-?4[24]|collaborative combat|\bcca\b|x-plane|x-\d+|"
+    r"hypersonic|hacm|mystery aircraft|unidentified (aircraft|aerial|anomalous)|\buap\b|aaro|"
+    r"prototype (aircraft|bomber|fighter)|experimental aircraft|flight test|edwards|plant 42|"
+    r"palmdale|creech|china lake|groom lake|tonopah|nellis range|woomera)\b", re.I)
 
 ASSET_RULES = [
     ("Carrier strike group", r"carrier strike group|aircraft carrier|\bcvn-?\d+|\bcsg\b"),
@@ -91,6 +116,9 @@ ASSET_RULES = [
     ("Submarine", r"submarine|\bssn-?\d+"),
     ("Surface combatants", r"destroyer|cruiser|frigate|warship|\bddg-?\d+"),
     ("Air defense / missiles", r"patriot|thaad|interceptor|missile defense|pac-3|sm-6|sm-3"),
+    ("Unidentified aircraft", r"\buap\b|aaro|mystery aircraft|unidentified (aircraft|aerial|anomalous)|dorito[- ]shaped"),
+    ("Prototype aircraft", r"b-21|raider|\bf-47\b|ngad|yfq-?4[24]|fq-?4[24]|collaborative combat|\bcca\b|prototype"),
+    ("Experimental aircraft", r"x-plane|\bx-\d+\b|hypersonic|hacm|experimental aircraft|demonstrator"),
     ("Aircraft (squadron level)", r"f-35|f-22|f-15|f-16|b-52|b-2|bomber|fighter jets|squadron"),
     ("Ground forces", r"troops|soldiers|brigade|battalion|division|army"),
     ("Arms sale", r"arms sale|foreign military sale|\bfms\b|to buy f-|approves sale"),
@@ -101,8 +129,24 @@ ASSET_RULES = [
 ]
 OIL_UP = r"hormuz|tanker|mine[sd]?\b|blockade|houthi|refiner|pipeline|oil export|escalat|attack on ship|seiz|sanction|strikes? on iran|close the strait"
 OIL_DOWN = r"ceasefire|truce|peace deal|agreement reached|reopen|de-?escalat|talks resume|withdraw|lifts? (the )?blockade|supply surplus"
-DEF_UP = r"contract|award|arms sale|interceptor|munition|replenish|budget increase|deploy|f-35|patriot|order for|stockpile|production|multiyear|multi-year|rearm"
-DEF_DOWN = r"budget cut|cancel|continuing resolution|shutdown|delay|cost overrun|behind schedule|withdraw"
+DEF_UP = r"contract|award|arms sale|interceptor|munition|replenish|budget increase|deploy|f-35|patriot|order for|stockpile|production|multiyear|multi-year|rearm|flight test|live[- ]fire|maiden flight"
+DEF_DOWN = r"budget cut|cancel|continuing resolution|shutdown|delay|cost overrun|behind schedule|withdraw|test failure|crash"
+
+TICKER_RULES = [
+    ("NOC", "Northrop Grumman", r"b-21|raider|northrop|hacm"),
+    ("LMT", "Lockheed Martin", r"\bf-47\b|ngad|\bf-22\b|lockheed|skunk works|arrw"),
+    ("BA", "Boeing", r"\bf-47\b|ngad|boeing|f/a-xx|f-a-xx"),
+    ("RTX", "RTX", r"\brtx\b|raytheon|hacm|amraam|aim-120|patriot"),
+    ("LHX", "L3Harris", r"l3harris|l3 harris|\blhx\b"),
+    ("KTOS", "Kratos", r"kratos|\bktos\b|collaborative combat|\bcca\b|yfq-?4[24]|loyal wingman"),
+    ("AVAV", "AeroVironment", r"aerovironment|\bavav\b|switchblade|collaborative combat|\bcca\b"),
+]
+PRIVATE_NOTES = [
+    (r"general atomics|ga-asi|yfq-?42|fq-?42|vengeance",
+     "GA-ASI is private; public comparables include KTOS and AVAV."),
+    (r"anduril|yfq-?44|fq-?44|\bfury\b",
+     "Anduril is private; public comparables include KTOS and AVAV."),
+]
 
 POIS = json.load(open(os.path.join(DATA, "pois.json")))
 POI_IDS = {p["id"] for p in POIS}
@@ -159,21 +203,75 @@ def keyword_tag(title, desc):
     if dfn != "neutral": reasons.append(f"defense {dfn}: matched {'demand' if dfn=='up' else 'spending-risk'} keywords")
     summary = desc if desc and len(desc) > 40 else ""
     if len(summary) > 320: summary = summary[:317].rsplit(" ", 1)[0] + "..."
+    sighting = classify_sighting(text)
+    tickers = keyword_tickers(text, sighting)
+    if sighting and not any("aircraft" in r.lower() or "drone" in r.lower() for r in reasons):
+        if sighting == "unidentified":
+            reasons.append("unidentified/mystery aircraft report; no firm contract signal")
+        else:
+            reasons.append(f"{sighting} aircraft story; ticker tags from program keywords")
     return {"asset_type": asset, "summary": summary,
             "oil": {"dir": oil, "conf": conf(on) if oil != "neutral" else "low"},
             "defense": {"dir": dfn, "conf": conf(dn) if dfn != "neutral" else "low"},
             "reasoning": "; ".join(reasons) or "No strong market keywords (keyword fallback).",
-            "tagger": "keywords"}
+            "tagger": "keywords",
+            "category": "aircraft" if sighting else "posture",
+            "sighting_class": sighting,
+            "tickers": tickers}
 
-LLM_PROMPT = """You tag public news about US military activity for an educational dashboard.
+def classify_sighting(text):
+    t = text.lower()
+    if re.search(r"\buap\b|aaro|mystery aircraft|unidentified (aircraft|aerial|anomalous)|dorito[- ]shaped", t):
+        return "unidentified"
+    if re.search(r"b-21|raider|\bf-47\b|ngad|yfq-?4[24]|fq-?4[24]|collaborative combat|\bcca\b|prototype (aircraft|bomber|fighter)", t):
+        return "prototype"
+    if re.search(r"x-plane|\bx-\d+\b|hypersonic|hacm|experimental aircraft|demonstrator", t):
+        return "experimental"
+    if AIRCRAFT_TERMS.search(t):
+        return "experimental"
+    return None
+
+def keyword_tickers(text, sighting):
+    t = text.lower()
+    notes = [note for rx, note in PRIVATE_NOTES if re.search(rx, t)]
+    note = " ".join(dict.fromkeys(notes))
+    out, seen = [], set()
+    for sym, name, rx in TICKER_RULES:
+        if not re.search(rx, t):
+            continue
+        if sym in seen:
+            continue
+        seen.add(sym)
+        # Unidentified sightings stay conservative unless a named program is also present.
+        if sighting == "unidentified" and not re.search(r"b-21|f-47|ngad|yfq|hacm|contract|award", t):
+            direction, c = "neutral", "low"
+        elif re.search(DEF_DOWN, t) and not re.search(DEF_UP, t):
+            direction, c = "down", "low"
+        elif sighting or re.search(DEF_UP, t):
+            direction, c = "up", "low"
+        else:
+            direction, c = "neutral", "low"
+        rec = {"symbol": sym, "name": name, "dir": direction, "conf": c}
+        if note:
+            rec["note"] = note
+        out.append(rec)
+    if sighting and not out and note:
+        for sym, name in (("KTOS", "Kratos"), ("AVAV", "AeroVironment")):
+            out.append({"symbol": sym, "name": name, "dir": "up", "conf": "low", "note": note})
+    return out
+
+LLM_PROMPT = """You tag public news about US military activity and published aircraft sightings for an educational dashboard.
 Return ONLY JSON with keys:
-summary (2 sentences, plain English, region-level only, never include coordinates),
-asset_type (one of: Carrier strike group, Amphibious ready group, Submarine, Surface combatants, Air defense / missiles, Aircraft (squadron level), Ground forces, Arms sale, Contract, Strike / operation, Maritime security, Policy / blockade, Market reaction, General),
+summary (2 sentences, plain English, region-level only, never include coordinates or advice on visiting or photographing sites),
+asset_type (one of: Carrier strike group, Amphibious ready group, Submarine, Surface combatants, Air defense / missiles, Prototype aircraft, Experimental aircraft, Unidentified aircraft, Aircraft (squadron level), Ground forces, Arms sale, Contract, Strike / operation, Maritime security, Policy / blockade, Market reaction, General),
 poi_ids (array, choose 0-3 from: %s),
 oil {dir: up|down|neutral, conf: low|medium|high},
 defense {dir: up|down|neutral, conf: low|medium|high},
-reasoning (one sentence on why oil prices / US defense stocks might react).
-Be conservative: use neutral/low when the link to markets is weak."""
+category (aircraft if this is a prototype, experimental, hypersonic-test, X-plane, CCA/drone demonstrator, or unidentified/mystery/UAP sighting; otherwise posture),
+sighting_class (prototype, experimental, unidentified, or null),
+tickers (array of {symbol, name, dir: up|down|neutral, conf: low|medium|high, note} for publicly traded names only, choosing from NOC, LMT, BA, RTX, LHX, KTOS, AVAV, GD, ITA). If the prime is private (GA-ASI, Anduril), say so in note and you may add public comparables KTOS or AVAV at low/medium confidence.
+reasoning (one sentence on why oil prices / named stocks might react).
+Be conservative: use neutral/low when the link to markets is weak. This is not investment advice."""
 
 class LLMRateLimitError(Exception):
     pass
@@ -196,13 +294,47 @@ def _norm_impact(d):
     return {"dir": d.get("dir", "neutral") if d.get("dir") in ("up", "down", "neutral") else "neutral",
             "conf": d.get("conf", "low") if d.get("conf") in ("low", "medium", "high") else "low"}
 
+def _norm_tickers(raw):
+    allowed = {s for s, _, _ in TICKER_RULES} | {"GD", "ITA"}
+    names = {s: n for s, n, _ in TICKER_RULES}
+    names.update({"GD": "General Dynamics", "ITA": "iShares US Aerospace & Defense ETF"})
+    out = []
+    if not isinstance(raw, list):
+        return out
+    for rec in raw[:8]:
+        if not isinstance(rec, dict):
+            continue
+        sym = str(rec.get("symbol", "")).upper().strip()
+        if sym not in allowed:
+            continue
+        out.append({
+            "symbol": sym,
+            "name": str(rec.get("name") or names.get(sym, sym))[:60],
+            "dir": rec.get("dir") if rec.get("dir") in ("up", "down", "neutral") else "neutral",
+            "conf": rec.get("conf") if rec.get("conf") in ("low", "medium", "high") else "low",
+            "note": str(rec.get("note", ""))[:240],
+        })
+    return out
+
 def _tag_from_out(out, fallback_title=""):
+    sighting = out.get("sighting_class")
+    if sighting not in ("prototype", "experimental", "unidentified"):
+        sighting = None
+    asset = str(out.get("asset_type", "General"))
+    if not sighting and asset in ("Prototype aircraft", "Experimental aircraft", "Unidentified aircraft"):
+        sighting = {"Prototype aircraft": "prototype", "Experimental aircraft": "experimental",
+                    "Unidentified aircraft": "unidentified"}[asset]
+    category = out.get("category") if out.get("category") in ("aircraft", "posture") else (
+        "aircraft" if sighting else "posture")
     return {"summary": str(out.get("summary", "") or fallback_title)[:500],
-            "asset_type": str(out.get("asset_type", "General")),
+            "asset_type": asset,
             "poi_ids": [i for i in out.get("poi_ids", []) if i in POI_IDS][:3],
             "oil": _norm_impact(out.get("oil")), "defense": _norm_impact(out.get("defense")),
             "reasoning": str(out.get("reasoning", ""))[:400],
-            "tagger": f"{LLM_PROVIDER}:{LLM_MODEL}"}
+            "tagger": f"{LLM_PROVIDER}:{LLM_MODEL}",
+            "category": category,
+            "sighting_class": sighting,
+            "tickers": _norm_tickers(out.get("tickers"))}
 
 def llm_chat(messages, timeout=60):
     body = {"model": LLM_MODEL, "temperature": 0.2,
@@ -257,6 +389,9 @@ def _store_event(it, tag):
     ev = {"id": it["id"], "title": it["title"], "url": it["url"], "source": it["source"],
           "date": it["published"][:10], "published": it["published"], **tag}
     ev["regions"] = sorted({REGION_OF[p] for p in ev["poi_ids"]})
+    ev.setdefault("category", "aircraft" if ev.get("sighting_class") else "posture")
+    ev.setdefault("sighting_class", None)
+    ev.setdefault("tickers", [])
     with lock:
         state["events"][it["id"]] = ev
 
@@ -280,9 +415,9 @@ def parse_rss(raw, default_source):
         items.append({"title": title, "url": link, "source": source, "published": dt.isoformat(), "desc": desc})
     return items
 
-def fetch_gdelt():
+def fetch_gdelt(query=None):
     url = "https://api.gdeltproject.org/api/v2/doc/doc?" + urllib.parse.urlencode(
-        {"query": GDELT_QUERY, "mode": "artlist", "format": "json", "maxrecords": "60", "timespan": "2d", "sort": "datedesc"})
+        {"query": query or GDELT_QUERY, "mode": "artlist", "format": "json", "maxrecords": "60", "timespan": "2d", "sort": "datedesc"})
     raw = http_get(url, timeout=25)
     try:
         data = json.loads(raw)
@@ -310,16 +445,20 @@ def refresh_news():
             log_err(f"feed {name} failed: {e}")
         time.sleep(0.5)
     try:
-        raw_items += fetch_gdelt()
+        raw_items += fetch_gdelt(GDELT_QUERY)
     except Exception as e:
         log_err(f"GDELT: {e}")
+    try:
+        raw_items += fetch_gdelt(AIRCRAFT_GDELT_QUERY)
+    except Exception as e:
+        log_err(f"GDELT aircraft: {e}")
     cutoff = datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)
     pending, seen = [], set()
     for it in raw_items:
         if not it["title"] or not it["url"]: continue
         if datetime.fromisoformat(it["published"]) < cutoff: continue
         text = f"{it['title']}. {it['desc']}"
-        if not MILITARY_TERMS.search(text) and not re.search(OIL_UP, text, re.I): continue
+        if not MILITARY_TERMS.search(text) and not AIRCRAFT_TERMS.search(text) and not re.search(OIL_UP, text, re.I): continue
         pois = match_pois(text)
         if not pois: continue  # keep only items we can place at region level
         key = norm_key(it["title"])
@@ -391,6 +530,9 @@ def load_seed():
         s = dict(s, seed=True, tagger="curated (researched Dec 2, 2026)",
                  published=s["date"] + "T12:00:00+00:00")
         s["regions"] = sorted({REGION_OF[p] for p in s["poi_ids"]})
+        s.setdefault("category", "aircraft" if s.get("sighting_class") else "posture")
+        s.setdefault("sighting_class", None)
+        s.setdefault("tickers", [])
         state["events"][s["id"]] = s
 
 # ---------------- markets ----------------

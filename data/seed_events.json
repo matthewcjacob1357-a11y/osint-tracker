@@ -1,15 +1,545 @@
 [
- {"id":"seed-01","date":"2026-12-02","title":"Oil extends gains about 1% as Hormuz shipping attacks stoke supply worries","source":"CNBC / Reuters","url":"https://www.cnbc.com/2026/12/02/oil-price-shipping-hormuz-wti-brent.html","poi_ids":["hormuz"],"asset_type":"Market reaction","summary":"Brent and WTI rose roughly 1% on Wednesday morning after jumping more than $4 the day before. Iran's IRGC navy claimed more tankers struck mines in the strait; ING says the risk premium stays but sees a supply surplus in 2027.","oil":{"dir":"up","conf":"high"},"defense":{"dir":"neutral","conf":"low"},"reasoning":"Observed price move tied directly to reported Hormuz incidents."},
- {"id":"seed-02","date":"2026-12-01","title":"IRGC claims three tankers hit mines in Strait of Hormuz; US official says no ships were struck","source":"ABC News","url":"https://abcnews.com/International/live-updates/iran-live-updates-centcom-claims-strike-iranian-minelaying/?id=138525913","poi_ids":["hormuz","arabian-sea"],"asset_type":"Maritime security","summary":"Iran's Revolutionary Guards navy said tankers using an 'unauthorized' route off Oman hit naval mines. A US official told ABC the claims are false and UKMTO issued no alerts. Brent settled up 4.8% at $94.79 and WTI up 4.9% at $86.41 that day (Reuters).","oil":{"dir":"up","conf":"high"},"defense":{"dir":"up","conf":"low"},"reasoning":"Claimed attacks on tankers at the world's biggest oil chokepoint raise the risk premium even when disputed."},
- {"id":"seed-03","date":"2026-12-01","title":"Trump says US is 'not looking' for a deal with Iran; Tehran threatens Gulf oil exports over US naval blockade","source":"Al Jazeera / Reuters","url":"https://www.aljazeera.com/news/2026/12/2/iran-threatens-gulf-oil-exports-as-trump-says-hes-not-looking-for-a-deal","poi_ids":["arabian-sea","hormuz","bahrain"],"asset_type":"Policy / blockade","summary":"The US naval blockade of Iranian ports, restored July 14, continues. Iran's parliament speaker said if Iran cannot export oil, nobody in the Gulf can. Qatar says mediation is still going. Iran says it carried out 21 attacks on shipping in November after a record 35 in October.","oil":{"dir":"up","conf":"medium"},"defense":{"dir":"up","conf":"medium"},"reasoning":"Diplomacy stalling plus an explicit threat to Gulf exports points to a longer conflict and higher oil risk premium; sustained operations support munitions demand."},
- {"id":"seed-04","date":"2026-11-30","title":"Two carrier strike groups and the Boxer ARG reported in the Arabian Sea","source":"USNI News Fleet and Marine Tracker","url":"https://news.usni.org/2026/11/30/usni-news-fleet-and-marine-tracker-nov-30-2026","poi_ids":["arabian-sea"],"asset_type":"Carrier strike group","summary":"USNI reports the George H.W. Bush and Theodore Roosevelt carrier strike groups operating in the Arabian Sea, plus the Boxer Amphibious Ready Group with the 11th MEU and about ten other US warships in the region. USNI counts 100 US ships deployed worldwide.","oil":{"dir":"up","conf":"low"},"defense":{"dir":"up","conf":"low"},"reasoning":"A large, steady presence signals the conflict is not winding down; markets have mostly priced it in already."},
- {"id":"seed-05","date":"2026-11-30","title":"George Washington Carrier Strike Group moves from the Middle East to the South China Sea","source":"USNI News","url":"https://news.usni.org/2026/11/30/george-washington-carrier-strike-group-now-in-the-south-china-sea","poi_ids":["south-china-sea","malacca","yokosuka"],"asset_type":"Carrier strike group","summary":"The Japan-based George Washington group transited the Singapore Strait eastbound and is back in the South China Sea after relieving the Lincoln group in 5th Fleet in August. Two carrier groups remain in the Middle East.","oil":{"dir":"down","conf":"low"},"defense":{"dir":"neutral","conf":"low"},"reasoning":"Drawing down from three to two carriers in the Middle East is a mild de-escalation signal, but it is a routine rotation."},
- {"id":"seed-06","date":"2026-11-30","title":"Makin Island ARG leaves Singapore into the Indian Ocean","source":"USNI News Fleet and Marine Tracker","url":"https://news.usni.org/2026/11/30/usni-news-fleet-and-marine-tracker-nov-30-2026","poi_ids":["indian-ocean","malacca"],"asset_type":"Amphibious ready group","summary":"USS Makin Island and USS John P. Murtha with the 13th MEU departed Singapore, according to ship spotters cited by USNI. The group deployed in October as part of the Middle East buildup.","oil":{"dir":"up","conf":"low"},"defense":{"dir":"neutral","conf":"low"},"reasoning":"More amphibious forces heading west keeps escalation options open."},
- {"id":"seed-07","date":"2026-11-30","title":"Two US destroyers in the Red Sea, one in the Mediterranean","source":"USNI News Fleet and Marine Tracker","url":"https://news.usni.org/2026/11/30/usni-news-fleet-and-marine-tracker-nov-30-2026","poi_ids":["red-sea","bab-el-mandeb","east-med","rota"],"asset_type":"Surface combatants","summary":"USS Jason Dunham and USS Gonzalez are operating in the Red Sea; Rota-based USS Bulkeley is in the Mediterranean after exercise Mavi Balina.","oil":{"dir":"neutral","conf":"low"},"defense":{"dir":"neutral","conf":"low"},"reasoning":"Routine presence; no change from prior weeks."},
- {"id":"seed-08","date":"2026-12-01","title":"First US strike in over a month on an alleged drug boat in the Caribbean kills 6","source":"USNI News","url":"https://news.usni.org/2026/12/01/first-u-s-strike-in-over-a-month-on-alleged-drug-boat-kills-6","poi_ids":["caribbean"],"asset_type":"Strike / operation","summary":"Joint Task Force Western Hemisphere struck a go-fast boat on Nov. 30, per SOUTHCOM. USNI counts 72 strikes and at least 244 deaths since September 2025; the strikes face legal challenges.","oil":{"dir":"neutral","conf":"low"},"defense":{"dir":"neutral","conf":"low"},"reasoning":"Small-scale operations with no direct link to oil supply or big procurement."},
- {"id":"seed-09","date":"2026-12-01","title":"Patriot interceptors for Ukraine still await Hegseth's approval, Zelenskyy says","source":"Defense News","url":"https://www.defensenews.com/pentagon/2026/12/01/delivery-of-patriot-missiles-to-ukraine-depends-solely-on-hegseth-zelenskyy-says/","poi_ids":["eastern-europe","poznan"],"asset_type":"Arms transfer","summary":"About 48 already-paid PAC-3 missiles await US sign-off. The Iran war has reportedly used about two-thirds of the prewar US PAC-3 stockpile, pushing demand for more production.","oil":{"dir":"neutral","conf":"low"},"defense":{"dir":"up","conf":"medium"},"reasoning":"A depleted interceptor stockpile and strong allied demand support long-term orders for Lockheed Martin (PAC-3) and RTX (Patriot)."},
- {"id":"seed-10","date":"2026-12-01","title":"Trump says Türkiye will give up its S-400s and get F-35s","source":"AP / Al Jazeera","url":"https://apnews.com/article/trump-turkey-erdogan-f35-sale-russia-ef36745fe53498fc8074f89cb4e6bbb6","poi_ids":["incirlik","bosporus"],"asset_type":"Arms sale","summary":"Trump said Ankara agreed to remove its Russian air-defense systems so it can buy F-35s. Türkiye's defense minister said it is ready to give up ownership; no final order has been reported.","oil":{"dir":"neutral","conf":"low"},"defense":{"dir":"up","conf":"medium"},"reasoning":"A possible new F-35 customer is positive for Lockheed Martin, but the deal isn't final."},
- {"id":"seed-11","date":"2026-11-19","title":"Northrop Grumman wins $1.6B multi-year order for PAC-3 MSE rocket motors","source":"The Defense Post","url":"https://thedefensepost.com/2026/11/19/northrop-pac3-interceptor-components/","poi_ids":["eastern-europe"],"asset_type":"Contract","summary":"The order supports Lockheed Martin's push to build 2,000 PAC-3 MSE interceptors a year under a seven-year framework with the Pentagon.","oil":{"dir":"neutral","conf":"low"},"defense":{"dir":"up","conf":"high"},"reasoning":"Signed multi-year contract revenue for NOC and LMT."},
- {"id":"seed-12","date":"2026-11-10","title":"Hegseth and Poland announce closer cooperation; 5,000 more US troops planned for Poland","source":"US Department of War","url":"https://www.war.gov/News/News-Stories/Article/Article/4646088/hegseth-polish-counterpart-announce-intent-to-boost-military-cooperation/","poi_ids":["poznan","eastern-europe"],"asset_type":"Ground forces","summary":"Poland's defense minister thanked the Pentagon for implementing Trump's pledge of 5,000 more troops; Poland will also host a European PAC-3 maintenance facility. Details are expected soon.","oil":{"dir":"neutral","conf":"low"},"defense":{"dir":"up","conf":"medium"},"reasoning":"Poland spends nearly 5% of GDP on defense, mostly on US-made systems."},
- {"id":"seed-13","date":"2026-10-02","title":"Third carrier and up to 10,000 more troops sent to the Middle East","source":"AP","url":"https://apnews.com/article/iran-war-trump-ships-deployment-middle-east-42c23e9af0333f4bc3b4f419cc3a603e","poi_ids":["arabian-sea","san-diego"],"asset_type":"Carrier strike group","summary":"The Theodore Roosevelt group left San Diego and the Makin Island group followed, as the White House weighed renewed strikes on Iran. Officials said three carriers and two amphibious groups would be around Iran by late November.","oil":{"dir":"up","conf":"medium"},"defense":{"dir":"up","conf":"medium"},"reasoning":"A major buildup raised the odds of renewed strikes; WTI rose above $100 in mid-October."}
+  {
+    "id": "seed-01",
+    "date": "2026-12-02",
+    "title": "Oil extends gains about 1% as Hormuz shipping attacks stoke supply worries",
+    "source": "CNBC / Reuters",
+    "url": "https://www.cnbc.com/2026/12/02/oil-price-shipping-hormuz-wti-brent.html",
+    "poi_ids": [
+      "hormuz"
+    ],
+    "asset_type": "Market reaction",
+    "summary": "Brent and WTI rose roughly 1% on Wednesday morning after jumping more than $4 the day before. Iran's IRGC navy claimed more tankers struck mines in the strait; ING says the risk premium stays but sees a supply surplus in 2027.",
+    "oil": {
+      "dir": "up",
+      "conf": "high"
+    },
+    "defense": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "reasoning": "Observed price move tied directly to reported Hormuz incidents."
+  },
+  {
+    "id": "seed-02",
+    "date": "2026-12-01",
+    "title": "IRGC claims three tankers hit mines in Strait of Hormuz; US official says no ships were struck",
+    "source": "ABC News",
+    "url": "https://abcnews.com/International/live-updates/iran-live-updates-centcom-claims-strike-iranian-minelaying/?id=138525913",
+    "poi_ids": [
+      "hormuz",
+      "arabian-sea"
+    ],
+    "asset_type": "Maritime security",
+    "summary": "Iran's Revolutionary Guards navy said tankers using an 'unauthorized' route off Oman hit naval mines. A US official told ABC the claims are false and UKMTO issued no alerts. Brent settled up 4.8% at $94.79 and WTI up 4.9% at $86.41 that day (Reuters).",
+    "oil": {
+      "dir": "up",
+      "conf": "high"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "low"
+    },
+    "reasoning": "Claimed attacks on tankers at the world's biggest oil chokepoint raise the risk premium even when disputed."
+  },
+  {
+    "id": "seed-03",
+    "date": "2026-12-01",
+    "title": "Trump says US is 'not looking' for a deal with Iran; Tehran threatens Gulf oil exports over US naval blockade",
+    "source": "Al Jazeera / Reuters",
+    "url": "https://www.aljazeera.com/news/2026/12/2/iran-threatens-gulf-oil-exports-as-trump-says-hes-not-looking-for-a-deal",
+    "poi_ids": [
+      "arabian-sea",
+      "hormuz",
+      "bahrain"
+    ],
+    "asset_type": "Policy / blockade",
+    "summary": "The US naval blockade of Iranian ports, restored July 14, continues. Iran's parliament speaker said if Iran cannot export oil, nobody in the Gulf can. Qatar says mediation is still going. Iran says it carried out 21 attacks on shipping in November after a record 35 in October.",
+    "oil": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "reasoning": "Diplomacy stalling plus an explicit threat to Gulf exports points to a longer conflict and higher oil risk premium; sustained operations support munitions demand."
+  },
+  {
+    "id": "seed-04",
+    "date": "2026-11-30",
+    "title": "Two carrier strike groups and the Boxer ARG reported in the Arabian Sea",
+    "source": "USNI News Fleet and Marine Tracker",
+    "url": "https://news.usni.org/2026/11/30/usni-news-fleet-and-marine-tracker-nov-30-2026",
+    "poi_ids": [
+      "arabian-sea"
+    ],
+    "asset_type": "Carrier strike group",
+    "summary": "USNI reports the George H.W. Bush and Theodore Roosevelt carrier strike groups operating in the Arabian Sea, plus the Boxer Amphibious Ready Group with the 11th MEU and about ten other US warships in the region. USNI counts 100 US ships deployed worldwide.",
+    "oil": {
+      "dir": "up",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "low"
+    },
+    "reasoning": "A large, steady presence signals the conflict is not winding down; markets have mostly priced it in already."
+  },
+  {
+    "id": "seed-05",
+    "date": "2026-11-30",
+    "title": "George Washington Carrier Strike Group moves from the Middle East to the South China Sea",
+    "source": "USNI News",
+    "url": "https://news.usni.org/2026/11/30/george-washington-carrier-strike-group-now-in-the-south-china-sea",
+    "poi_ids": [
+      "south-china-sea",
+      "malacca",
+      "yokosuka"
+    ],
+    "asset_type": "Carrier strike group",
+    "summary": "The Japan-based George Washington group transited the Singapore Strait eastbound and is back in the South China Sea after relieving the Lincoln group in 5th Fleet in August. Two carrier groups remain in the Middle East.",
+    "oil": {
+      "dir": "down",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "reasoning": "Drawing down from three to two carriers in the Middle East is a mild de-escalation signal, but it is a routine rotation."
+  },
+  {
+    "id": "seed-06",
+    "date": "2026-11-30",
+    "title": "Makin Island ARG leaves Singapore into the Indian Ocean",
+    "source": "USNI News Fleet and Marine Tracker",
+    "url": "https://news.usni.org/2026/11/30/usni-news-fleet-and-marine-tracker-nov-30-2026",
+    "poi_ids": [
+      "indian-ocean",
+      "malacca"
+    ],
+    "asset_type": "Amphibious ready group",
+    "summary": "USS Makin Island and USS John P. Murtha with the 13th MEU departed Singapore, according to ship spotters cited by USNI. The group deployed in October as part of the Middle East buildup.",
+    "oil": {
+      "dir": "up",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "reasoning": "More amphibious forces heading west keeps escalation options open."
+  },
+  {
+    "id": "seed-07",
+    "date": "2026-11-30",
+    "title": "Two US destroyers in the Red Sea, one in the Mediterranean",
+    "source": "USNI News Fleet and Marine Tracker",
+    "url": "https://news.usni.org/2026/11/30/usni-news-fleet-and-marine-tracker-nov-30-2026",
+    "poi_ids": [
+      "red-sea",
+      "bab-el-mandeb",
+      "east-med",
+      "rota"
+    ],
+    "asset_type": "Surface combatants",
+    "summary": "USS Jason Dunham and USS Gonzalez are operating in the Red Sea; Rota-based USS Bulkeley is in the Mediterranean after exercise Mavi Balina.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "reasoning": "Routine presence; no change from prior weeks."
+  },
+  {
+    "id": "seed-08",
+    "date": "2026-12-01",
+    "title": "First US strike in over a month on an alleged drug boat in the Caribbean kills 6",
+    "source": "USNI News",
+    "url": "https://news.usni.org/2026/12/01/first-u-s-strike-in-over-a-month-on-alleged-drug-boat-kills-6",
+    "poi_ids": [
+      "caribbean"
+    ],
+    "asset_type": "Strike / operation",
+    "summary": "Joint Task Force Western Hemisphere struck a go-fast boat on Nov. 30, per SOUTHCOM. USNI counts 72 strikes and at least 244 deaths since September 2025; the strikes face legal challenges.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "reasoning": "Small-scale operations with no direct link to oil supply or big procurement."
+  },
+  {
+    "id": "seed-09",
+    "date": "2026-12-01",
+    "title": "Patriot interceptors for Ukraine still await Hegseth's approval, Zelenskyy says",
+    "source": "Defense News",
+    "url": "https://www.defensenews.com/pentagon/2026/12/01/delivery-of-patriot-missiles-to-ukraine-depends-solely-on-hegseth-zelenskyy-says/",
+    "poi_ids": [
+      "eastern-europe",
+      "poznan"
+    ],
+    "asset_type": "Arms transfer",
+    "summary": "About 48 already-paid PAC-3 missiles await US sign-off. The Iran war has reportedly used about two-thirds of the prewar US PAC-3 stockpile, pushing demand for more production.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "reasoning": "A depleted interceptor stockpile and strong allied demand support long-term orders for Lockheed Martin (PAC-3) and RTX (Patriot)."
+  },
+  {
+    "id": "seed-10",
+    "date": "2026-12-01",
+    "title": "Trump says T\u00fcrkiye will give up its S-400s and get F-35s",
+    "source": "AP / Al Jazeera",
+    "url": "https://apnews.com/article/trump-turkey-erdogan-f35-sale-russia-ef36745fe53498fc8074f89cb4e6bbb6",
+    "poi_ids": [
+      "incirlik",
+      "bosporus"
+    ],
+    "asset_type": "Arms sale",
+    "summary": "Trump said Ankara agreed to remove its Russian air-defense systems so it can buy F-35s. T\u00fcrkiye's defense minister said it is ready to give up ownership; no final order has been reported.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "reasoning": "A possible new F-35 customer is positive for Lockheed Martin, but the deal isn't final."
+  },
+  {
+    "id": "seed-11",
+    "date": "2026-11-19",
+    "title": "Northrop Grumman wins $1.6B multi-year order for PAC-3 MSE rocket motors",
+    "source": "The Defense Post",
+    "url": "https://thedefensepost.com/2026/11/19/northrop-pac3-interceptor-components/",
+    "poi_ids": [
+      "eastern-europe"
+    ],
+    "asset_type": "Contract",
+    "summary": "The order supports Lockheed Martin's push to build 2,000 PAC-3 MSE interceptors a year under a seven-year framework with the Pentagon.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "high"
+    },
+    "reasoning": "Signed multi-year contract revenue for NOC and LMT."
+  },
+  {
+    "id": "seed-12",
+    "date": "2026-11-10",
+    "title": "Hegseth and Poland announce closer cooperation; 5,000 more US troops planned for Poland",
+    "source": "US Department of War",
+    "url": "https://www.war.gov/News/News-Stories/Article/Article/4646088/hegseth-polish-counterpart-announce-intent-to-boost-military-cooperation/",
+    "poi_ids": [
+      "poznan",
+      "eastern-europe"
+    ],
+    "asset_type": "Ground forces",
+    "summary": "Poland's defense minister thanked the Pentagon for implementing Trump's pledge of 5,000 more troops; Poland will also host a European PAC-3 maintenance facility. Details are expected soon.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "reasoning": "Poland spends nearly 5% of GDP on defense, mostly on US-made systems."
+  },
+  {
+    "id": "seed-13",
+    "date": "2026-10-02",
+    "title": "Third carrier and up to 10,000 more troops sent to the Middle East",
+    "source": "AP",
+    "url": "https://apnews.com/article/iran-war-trump-ships-deployment-middle-east-42c23e9af0333f4bc3b4f419cc3a603e",
+    "poi_ids": [
+      "arabian-sea",
+      "san-diego"
+    ],
+    "asset_type": "Carrier strike group",
+    "summary": "The Theodore Roosevelt group left San Diego and the Makin Island group followed, as the White House weighed renewed strikes on Iran. Officials said three carriers and two amphibious groups would be around Iran by late November.",
+    "oil": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "reasoning": "A major buildup raised the odds of renewed strikes; WTI rose above $100 in mid-October."
+  },
+  {
+    "id": "seed-ac-01",
+    "date": "2026-03-11",
+    "title": "B-21 Raider Stealth Bomber Spotted During Aerial Refueling Test For The First Time",
+    "source": "The Aviationist",
+    "url": "https://theaviationist.com/2026/03/11/b-21-raider-aar/",
+    "poi_ids": [
+      "edwards"
+    ],
+    "asset_type": "Prototype aircraft",
+    "category": "aircraft",
+    "sighting_class": "prototype",
+    "summary": "Published photographs and official confirmation documented a B-21 Raider prototype in an aerial-refueling test with a KC-135 over eastern California on March 10, 2026, as part of the Edwards-based flight-test campaign. The Air Force later confirmed a close-proximity flight with a tanker as part of work toward operational readiness.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "tickers": [
+      {
+        "symbol": "NOC",
+        "name": "Northrop Grumman",
+        "dir": "up",
+        "conf": "high",
+        "note": "B-21 prime. A public flight-test milestone supports the program narrative around 2027 deliveries."
+      },
+      {
+        "symbol": "RTX",
+        "name": "RTX",
+        "dir": "neutral",
+        "conf": "low",
+        "note": "A Raytheon testbed aircraft was reported in the same flight area; that is not a B-21 contract signal."
+      }
+    ],
+    "reasoning": "A documented B-21 prototype flight-test milestone is incrementally constructive for Northrop Grumman, the publicly identified prime. It is not a new contract award, so the oil-market link is negligible."
+  },
+  {
+    "id": "seed-ac-02",
+    "date": "2026-10-19",
+    "title": "We Finally Know The B-21 Raider's True Wingspan",
+    "source": "The War Zone",
+    "url": "https://www.twz.com/air/we-finally-know-the-b-21-raiders-true-wingspan",
+    "poi_ids": [
+      "edwards",
+      "palmdale"
+    ],
+    "asset_type": "Prototype aircraft",
+    "category": "aircraft",
+    "sighting_class": "prototype",
+    "summary": "The War Zone reported that a June 20, 2026 Google Earth image of a B-21 taxiing at Edwards Air Force Base implies a wingspan of about 152 feet and a length of about 61 feet, roughly 12 percent smaller than the B-2. Neither the Air Force nor Northrop Grumman has released official dimensions.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "tickers": [
+      {
+        "symbol": "NOC",
+        "name": "Northrop Grumman",
+        "dir": "neutral",
+        "conf": "low",
+        "note": "Independent size estimates from a public satellite image do not, by themselves, change the B-21 contract outlook."
+      }
+    ],
+    "reasoning": "This is a public-imagery analysis of an already-known prototype, not a production or funding decision, so any Northrop share-price link is weak."
+  },
+  {
+    "id": "seed-ac-03",
+    "date": "2026-12-01",
+    "title": "YFQ-42 Vengeance Becomes First CCA to Fire AMRAAM from Internal Weapons Bay",
+    "source": "The Aviationist",
+    "url": "https://theaviationist.com/2026/12/01/yfq-42-fires-amraam-from-internal-weapons-bay/",
+    "poi_ids": [
+      "china-lake"
+    ],
+    "asset_type": "Prototype aircraft",
+    "category": "aircraft",
+    "sighting_class": "prototype",
+    "summary": "The Air Force and General Atomics Aeronautical Systems said a YFQ-42 Collaborative Combat Aircraft launched a live AIM-120 AMRAAM from an internal weapons bay over the NAWS China Lake range area in November 2026. Officials described it as a CCA program milestone ahead of further integration work.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "tickers": [
+      {
+        "symbol": "KTOS",
+        "name": "Kratos",
+        "dir": "up",
+        "conf": "low",
+        "note": "GA-ASI, the YFQ-42 prime, is private. Kratos is a publicly traded uncrewed-aircraft peer in the same broad market."
+      },
+      {
+        "symbol": "AVAV",
+        "name": "AeroVironment",
+        "dir": "up",
+        "conf": "low",
+        "note": "Public uncrewed-systems comparable; not the prime on this test."
+      },
+      {
+        "symbol": "RTX",
+        "name": "RTX",
+        "dir": "up",
+        "conf": "medium",
+        "note": "RTX is the AIM-120 AMRAAM prime; a live-fire event is a modest munitions-demand signal."
+      }
+    ],
+    "reasoning": "A successful CCA weapons-bay shot supports the uncrewed-fighter thesis and AMRAAM use, but the airframe prime is private, so public-stock links are mainly to munitions (RTX) and looser drone peers."
+  },
+  {
+    "id": "seed-ac-04",
+    "date": "2026-10-16",
+    "title": "F-22 directs Collaborative Combat Aircraft in airborne tactical-control demonstration",
+    "source": "US Air Force",
+    "url": "https://www.af.mil/News/Article-Display/Article/4627579/f-22-directs-collaborative-combat-aircraft-in-airborne-tactical-control-demonst/",
+    "poi_ids": [
+      "creech",
+      "edwards"
+    ],
+    "asset_type": "Prototype aircraft",
+    "category": "aircraft",
+    "sighting_class": "prototype",
+    "summary": "The Department of the Air Force said an F-22 pilot issued airborne tactical directives to a YFQ-44A Collaborative Combat Aircraft earlier in October 2026, with the drone's autonomy software executing the maneuvers. The service cited units including the 412th Test Wing and the Experimental Operations Unit, and restated plans for a large CCA fleet later in the decade.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "tickers": [
+      {
+        "symbol": "LMT",
+        "name": "Lockheed Martin",
+        "dir": "up",
+        "conf": "low",
+        "note": "Lockheed Martin is the F-22 prime; the test is mainly a CCA autonomy milestone."
+      },
+      {
+        "symbol": "KTOS",
+        "name": "Kratos",
+        "dir": "up",
+        "conf": "low",
+        "note": "Anduril, the YFQ-44 prime, is private. Kratos is a publicly traded uncrewed-aircraft comparable."
+      },
+      {
+        "symbol": "AVAV",
+        "name": "AeroVironment",
+        "dir": "up",
+        "conf": "low",
+        "note": "Public uncrewed-systems comparable; not the YFQ-44 prime."
+      },
+      {
+        "symbol": "BA",
+        "name": "Boeing",
+        "dir": "neutral",
+        "conf": "low",
+        "note": "Boeing is the F-47 prime and a future CCA teammate, but this test used an F-22 and a YFQ-44, not an F-47."
+      }
+    ],
+    "reasoning": "Official crewed-uncrewed control of a CCA is a program-progress signal for that market, but the YFQ-44 prime (Anduril) is private, so listed tickers are comparables or the F-22 prime, at modest confidence."
+  },
+  {
+    "id": "seed-ac-05",
+    "date": "2026-10-05",
+    "title": "First Release Of USAF's New HACM Hypersonic Cruise Missile Has Happened Over Australian Range",
+    "source": "The War Zone",
+    "url": "https://www.twz.com/air/first-release-of-usafs-new-hacm-hypersonic-cruise-missile-has-happened-over-a-test-range-in-australia",
+    "poi_ids": [
+      "woomera"
+    ],
+    "asset_type": "Experimental aircraft",
+    "category": "aircraft",
+    "sighting_class": "experimental",
+    "summary": "The War Zone, later confirmed by the Air Force, reported that a Hypersonic Attack Cruise Missile flight-test unit was released over a designated Australian test range as part of the US-Australia SCIFiRE partnership. Officials did not publish the exact date, launch aircraft, or whether the scramjet ignited after release. RTX, with Northrop Grumman, was selected in 2022 to develop HACM.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "up",
+      "conf": "medium"
+    },
+    "tickers": [
+      {
+        "symbol": "RTX",
+        "name": "RTX",
+        "dir": "up",
+        "conf": "medium",
+        "note": "HACM prime. Entering flight test is a milestone, though the program has had delays and a reduced test plan."
+      },
+      {
+        "symbol": "NOC",
+        "name": "Northrop Grumman",
+        "dir": "up",
+        "conf": "low",
+        "note": "Publicly described as RTX's HACM development partner, especially on the scramjet."
+      }
+    ],
+    "reasoning": "A first official HACM flight-test release is incrementally positive for the prime and its partner, but limited disclosure and prior schedule slips keep confidence below a production-award signal."
+  },
+  {
+    "id": "seed-ac-06",
+    "date": "2026-01-18",
+    "title": "Mysterious 'Dorito-Shaped' Aircraft Spotted at Night Near Area 51",
+    "source": "The Aviationist",
+    "url": "https://theaviationist.com/2026/01/18/dorito-shaped-aircraft-spotted-near-area-51/",
+    "poi_ids": [
+      "nttr-range"
+    ],
+    "asset_type": "Unidentified aircraft",
+    "category": "aircraft",
+    "sighting_class": "unidentified",
+    "summary": "The Aviationist reported that a nighttime thermal image taken on January 14, 2026, showed a sharply triangular aircraft in restricted airspace in the Nellis Test and Training Range / Groom Lake area, distinct from a B-2 observed the same night. The report compares the shape to earlier unofficial 2014 sightings; no official identification has been published.",
+    "oil": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "defense": {
+      "dir": "neutral",
+      "conf": "low"
+    },
+    "tickers": [
+      {
+        "symbol": "NOC",
+        "name": "Northrop Grumman",
+        "dir": "neutral",
+        "conf": "low",
+        "note": "Unidentified platform; no contract or program attribution in the published report."
+      },
+      {
+        "symbol": "LMT",
+        "name": "Lockheed Martin",
+        "dir": "neutral",
+        "conf": "low",
+        "note": "Unidentified platform; any historic Skunk Works association would be speculation."
+      },
+      {
+        "symbol": "BA",
+        "name": "Boeing",
+        "dir": "neutral",
+        "conf": "low",
+        "note": "No published link to the F-47 or another Boeing program."
+      }
+    ],
+    "reasoning": "An unofficial, unidentified sighting in a public news report is not a contract, test-milestone, or budget event, so market direction is left neutral and low-confidence."
+  }
 ]

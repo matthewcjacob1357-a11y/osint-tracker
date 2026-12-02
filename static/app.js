@@ -1,10 +1,10 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const COLORS = { base: "#58a6ff", chokepoint: "#f0b429", region: "#bc8cff" };
+const COLORS = { base: "#58a6ff", chokepoint: "#f0b429", region: "#bc8cff", aircraft: "#3ecfcf" };
 const ARROW = { up: "↑", down: "↓", neutral: "→" };
 const CONFW = { low: 1, medium: 2, high: 3 };
 let POIS = [], EVENTS = [], IMPACT = {}, MARKETS = null, selected = null;
-const layers = { base: L.layerGroup(), chokepoint: L.layerGroup(), region: L.layerGroup() };
+const layers = { base: L.layerGroup(), chokepoint: L.layerGroup(), region: L.layerGroup(), aircraft: L.layerGroup() };
 const markerById = {};
 
 // ---------- map ----------
@@ -29,6 +29,12 @@ function drawPois() {
     if (p.type === "region") {
       L.circle([p.lat, p.lon], { radius: (p.radius || 600) * 1000, color: COLORS.region, weight: 1, fillOpacity: 0.08 + Math.min(n, 8) * 0.02, interactive: false }).addTo(layers.region);
       m = L.circleMarker([p.lat, p.lon], { radius: 7 + Math.min(n, 10), color: COLORS.region, weight: 2, fillColor: COLORS.region, fillOpacity: 0.55 });
+    } else if (p.type === "aircraft") {
+      if (p.radius) {
+        L.circle([p.lat, p.lon], { radius: p.radius * 1000, color: COLORS.aircraft, weight: 1, fillOpacity: 0.07 + Math.min(n, 8) * 0.015, interactive: false }).addTo(layers.aircraft);
+      }
+      const s = 16 + Math.min(n, 8) * 1.5;
+      m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", iconSize: [s, s], html: `<div class="poi-icon aircraft-mark" style="width:${s}px;height:${s}px;clip-path:polygon(50% 0,100% 100%,0 100%);background:${COLORS.aircraft};display:flex;align-items:flex-end;justify-content:center;font-size:9px;color:#0e1116">${n || ""}</div>` }) });
     } else if (p.type === "chokepoint") {
       const s = 14 + Math.min(n, 8) * 1.5;
       m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", iconSize: [s, s], html: `<div class="poi-icon" style="width:${s}px;height:${s}px;background:${COLORS.chokepoint};transform:rotate(45deg);border:2px solid #0e1116;border-radius:3px"><span style="transform:rotate(-45deg)">${n || ""}</span></div>` }) });
@@ -46,14 +52,16 @@ function flyTo(id, instant = false) {
   if (id === "world") return map.flyTo([25, 40], 2.5);
   const p = POIS.find((x) => x.id === id);
   if (!p) return;
-  const z = p.type === "region" ? 4 : p.type === "chokepoint" ? 5.5 : 7;
+  const z = p.type === "region" || (p.type === "aircraft" && p.radius) ? 4.5 : p.type === "chokepoint" ? 5.5 : p.type === "aircraft" ? 6.5 : 7;
   if (instant) map.setView([p.lat, p.lon], z); else map.flyTo([p.lat, p.lon], z, { duration: 1.2 });
 }
 
 // ---------- rendering ----------
 function tagHtml(e) {
   const t = (k, label) => `<span class="tag ${e[k].dir}">${label} ${ARROW[e[k].dir]} · ${e[k].conf}</span>`;
-  return `<div class="tags">${t("oil", "Oil")}${t("defense", "Defense")}<span class="tag">${esc(e.asset_type)}</span>${e.regions.map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</div>`;
+  const cls = e.sighting_class ? `<span class="tag aircraft">${esc(e.sighting_class)}</span>` : "";
+  const tick = (e.tickers || []).map((tk) => `<span class="tag ${tk.dir}" title="${esc(tk.note || tk.name)}">${esc(tk.symbol)} ${ARROW[tk.dir] || "→"}</span>`).join("");
+  return `<div class="tags">${t("oil", "Oil")}${t("defense", "Defense")}<span class="tag">${esc(e.asset_type)}</span>${cls}${e.regions.map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</div>${tick ? `<div class="tickers">${tick}</div>` : ""}`;
 }
 function eventHtml(e, showPlaces = true) {
   const places = showPlaces ? e.poi_ids.map((id) => { const p = POIS.find((x) => x.id === id); return p ? `<span class="poi-link" data-poi="${id}">${esc(p.name.split(" (")[0])}</span>` : ""; }).join(", ") : "";
@@ -74,7 +82,7 @@ function selectPoi(id, fly = true, instant = false) {
   const evs = eventsFor(id);
   const oil = evs.reduce((s, e) => s + ({ up: 1, down: -1 }[e.oil.dir] || 0) * CONFW[e.oil.conf], 0);
   const def = evs.reduce((s, e) => s + ({ up: 1, down: -1 }[e.defense.dir] || 0) * CONFW[e.defense.conf], 0);
-  const kind = { base: "Publicly known US base", chokepoint: "Shipping chokepoint", region: "Reported deployment area (region level)" }[p.type];
+  const kind = { base: "Publicly known US base", chokepoint: "Shipping chokepoint", region: "Reported deployment area (region level)", aircraft: "Public test area or reported aircraft-sighting region" }[p.type] || p.type;
   $("#tab-place").innerHTML = `<div class="place">
     <div class="kind">${kind} · ${esc(p.region)}${p.oil ? ` · oil sensitivity: ${esc(p.oil)}` : ""}</div>
     <h2>${esc(p.name)}</h2>
@@ -90,14 +98,15 @@ function renderPlaceHint() {
   if (selected) return selectPoi(selected, false);
   const top = POIS.map((p) => [p, recentCount(p.id)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 8);
   $("#tab-place").innerHTML = `<div class="place"><h2>Pick a place on the map</h2>
-    <p class="hint">Zoom and drag the map, then click a base (blue), chokepoint (yellow diamond) or reported deployment area (purple) to see its news, sources and market-impact tags.</p>
+    <p class="hint">Zoom and drag the map, then click a base (blue), chokepoint (yellow diamond), reported deployment area (purple) or aircraft-sighting / public test area (teal triangle) to see its news, sources and market-impact tags. Educational tool, not investment advice.</p>
     <h3>Most active right now</h3>${top.map(([p, n]) => `<div class="ev"><span class="poi-link" data-poi="${p.id}">${esc(p.name)}</span> <span class="muted">· ${n} events · ${esc(p.region)}</span></div>`).join("")}
     <p class="disclaimer">Region-level public reporting only. Educational tool, not investment advice.</p></div>`;
 }
 
 function renderFeed() {
   const q = $("#q").value.toLowerCase(), r = $("#fRegion").value, a = $("#fAsset").value, imp = $("#fImpact").value, sort = $("#fSort").value, seed = $("#fSeed").checked;
-  let list = EVENTS.filter((e) => (seed || !e.seed) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a));
+  const cat = $("#fCat") ? $("#fCat").value : "", cls = $("#fClass") ? $("#fClass").value : "";
+  let list = EVENTS.filter((e) => (seed || !e.seed) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls));
   if (imp) { const [k, d] = imp.split(":"); list = list.filter((e) => e[k].dir === d); }
   const strength = (e) => Math.max(e.oil.dir !== "neutral" ? CONFW[e.oil.conf] : 0, e.defense.dir !== "neutral" ? CONFW[e.defense.conf] : 0);
   list.sort((x, y) => sort === "old" ? x.published.localeCompare(y.published) : sort === "conf" ? strength(y) - strength(x) || y.published.localeCompare(x.published) : y.published.localeCompare(x.published));
@@ -133,8 +142,9 @@ function renderMarkets() {
       <div class="chg"><span>1D ${pct(q.chg_1d)}</span><span>5D ${pct(q.chg_5d)}</span><span>1M ${pct(q.chg_1m)}</span></div>
       ${spark(q.series)}
       <div class="muted">3-month daily closes${q.stale ? " · bundled snapshot (live fetch failed)" : q.as_of ? ` · last trade ${new Date(q.as_of).toLocaleString()}` : ""}</div></div>`).join("");
-  $("#tab-markets").innerHTML = block("oil", "Crude oil") + block("defense", "Defense stocks & ETF") +
-    `<p class="disclaimer">Source: ${esc(MARKETS.source)}. Fetched ${new Date(MARKETS.fetched).toLocaleTimeString()}. Front-month futures roll between contracts, which can cause jumps. Not investment advice.</p>`;
+  const aero = qs.some((q) => q.kind === "aerospace") ? block("aerospace", "Aerospace & uncrewed systems") : "";
+  $("#tab-markets").innerHTML = block("oil", "Crude oil") + block("defense", "Defense stocks & ETF") + aero +
+    `<p class="disclaimer">Source: ${esc(MARKETS.source)}. Fetched ${new Date(MARKETS.fetched).toLocaleTimeString()}. Front-month futures roll between contracts, which can cause jumps. Ticker tags on news stories are educational guesses only. Not investment advice.</p>`;
 }
 
 function showTab(name) {
@@ -157,7 +167,7 @@ document.addEventListener("click", (e) => {
   const tab = e.target.closest("[data-tab]"); if (tab) return showTab(tab.dataset.tab);
 });
 document.querySelectorAll("[data-layer]").forEach((cb) => cb.addEventListener("change", () => cb.checked ? layers[cb.dataset.layer].addTo(map) : map.removeLayer(layers[cb.dataset.layer])));
-["#q", "#fRegion", "#fAsset", "#fImpact", "#fSort", "#fSeed"].forEach((s) => $(s).addEventListener("input", renderFeed));
+["#q", "#fRegion", "#fAsset", "#fImpact", "#fSort", "#fSeed", "#fCat", "#fClass"].forEach((s) => { const el = $(s); if (el) el.addEventListener("input", renderFeed); });
 $("#refreshBtn").addEventListener("click", async () => { $("#refreshBtn").disabled = true; await fetch("/api/refresh", { method: "POST" }); setTimeout(() => { loadAll(); $("#refreshBtn").disabled = false; }, 15000); });
 
 // deep links: #poi=hormuz or #tab=markets
