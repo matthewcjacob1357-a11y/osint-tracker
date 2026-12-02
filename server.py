@@ -82,7 +82,7 @@ FEEDS = [
 GDELT_QUERY = ('("US Navy" OR Pentagon OR "carrier strike group" OR "US troops") '
                '(deploy OR deployed OR deployment OR blockade) sourcelang:english')
 AIRCRAFT_GDELT_QUERY = (
-    '(B-21 OR Raider OR "F-47" OR NGAD OR YFQ-42 OR YFQ-44 OR "collaborative combat aircraft" '
+    '("B-21" OR Raider OR "F-47" OR NGAD OR "YFQ-42" OR "YFQ-44" OR "collaborative combat aircraft" '
     'OR "mystery aircraft" OR UAP OR AARO OR hypersonic) sourcelang:english')
 
 MARKETS = [
@@ -183,7 +183,7 @@ def match_pois(text):
             if re.search(r"(?<![a-z])" + re.escape(kw.lower()) + r"(?![a-z])", t):
                 hits.append(p["id"]); break
     # prefer specific places (chokepoints/bases) but keep regions too; cap at 4
-    order = {"chokepoint": 0, "base": 1, "region": 2}
+    order = {"chokepoint": 0, "base": 1, "aircraft": 1, "region": 2}
     hits.sort(key=lambda i: order[next(p["type"] for p in POIS if p["id"] == i)])
     return hits[:4]
 
