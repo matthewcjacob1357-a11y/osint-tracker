@@ -9,6 +9,7 @@ NOT ingest ADS-B / AIS transponder feeds or produce coordinates of individual
 units. Educational tool, not investment advice.
 """
 import hashlib, html, json, os, re, threading, time, urllib.parse, urllib.request
+import urllib.error
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -24,10 +25,28 @@ PORT = int(os.environ.get("PORT", "8787"))
 NEWS_EVERY = int(os.environ.get("NEWS_REFRESH_MIN", "15")) * 60
 MARKET_EVERY = int(os.environ.get("MARKET_REFRESH_MIN", "5")) * 60
 MAX_AGE_DAYS = int(os.environ.get("MAX_AGE_DAYS", "10"))
-LLM_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
-LLM_BASE = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-LLM_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+# Prefer free Gemini tagging when GEMINI_API_KEY is set; otherwise OpenAI-compatible keys.
+_gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+_openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
+if _gemini_key:
+    LLM_PROVIDER = "gemini"
+    LLM_KEY = _gemini_key
+    LLM_BASE = os.environ.get("GEMINI_BASE_URL",
+        "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
+    LLM_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+elif _openai_key:
+    LLM_PROVIDER = "openai"
+    LLM_KEY = _openai_key
+    LLM_BASE = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    LLM_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+else:
+    LLM_PROVIDER = None
+    LLM_KEY = ""
+    LLM_BASE = ""
+    LLM_MODEL = None
 LLM_MAX_PER_CYCLE = int(os.environ.get("LLM_MAX_PER_CYCLE", "25"))
+LLM_BATCH_SIZE = max(1, int(os.environ.get("LLM_BATCH_SIZE", "6")))
+LLM_THROTTLE_SEC = float(os.environ.get("LLM_THROTTLE_SEC", "5"))
 OFFLINE = os.environ.get("OFFLINE", "") == "1"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) osint-tracker/1.0"
 
@@ -91,7 +110,8 @@ REGION_OF = {p["id"]: p["region"] for p in POIS}
 
 lock = threading.Lock()
 state = {"events": {}, "markets": None, "status": {"news_last": None, "market_last": None,
-         "errors": [], "llm": bool(LLM_KEY), "llm_model": LLM_MODEL if LLM_KEY else None}}
+         "errors": [], "llm": bool(LLM_KEY), "llm_provider": LLM_PROVIDER,
+         "llm_model": LLM_MODEL if LLM_KEY else None}}
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
@@ -155,22 +175,90 @@ defense {dir: up|down|neutral, conf: low|medium|high},
 reasoning (one sentence on why oil prices / US defense stocks might react).
 Be conservative: use neutral/low when the link to markets is weak."""
 
-def llm_tag(title, desc, source):
-    body = {"model": LLM_MODEL, "temperature": 0.2,
-            "response_format": {"type": "json_object"},
-            "messages": [{"role": "system", "content": LLM_PROMPT % ", ".join(sorted(POI_IDS))},
-                         {"role": "user", "content": f"Source: {source}\nHeadline: {title}\nSnippet: {desc[:1200]}"}]}
-    req = urllib.request.Request(LLM_BASE + "/chat/completions", data=json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {LLM_KEY}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=40) as r:
-        out = json.loads(json.loads(r.read())["choices"][0]["message"]["content"])
-    norm = lambda d: {"dir": d.get("dir", "neutral") if d.get("dir") in ("up", "down", "neutral") else "neutral",
-                      "conf": d.get("conf", "low") if d.get("conf") in ("low", "medium", "high") else "low"}
-    return {"summary": str(out.get("summary", ""))[:500] or title,
+class LLMRateLimitError(Exception):
+    pass
+
+def _redact(text):
+    text = text or ""
+    if LLM_KEY:
+        text = text.replace(LLM_KEY, "[REDACTED]")
+    return text
+
+def _parse_llm_json(text):
+    text = (text or "").strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    return json.loads(text)
+
+def _norm_impact(d):
+    d = d or {}
+    return {"dir": d.get("dir", "neutral") if d.get("dir") in ("up", "down", "neutral") else "neutral",
+            "conf": d.get("conf", "low") if d.get("conf") in ("low", "medium", "high") else "low"}
+
+def _tag_from_out(out, fallback_title=""):
+    return {"summary": str(out.get("summary", "") or fallback_title)[:500],
             "asset_type": str(out.get("asset_type", "General")),
             "poi_ids": [i for i in out.get("poi_ids", []) if i in POI_IDS][:3],
-            "oil": norm(out.get("oil") or {}), "defense": norm(out.get("defense") or {}),
-            "reasoning": str(out.get("reasoning", ""))[:400], "tagger": f"llm:{LLM_MODEL}"}
+            "oil": _norm_impact(out.get("oil")), "defense": _norm_impact(out.get("defense")),
+            "reasoning": str(out.get("reasoning", ""))[:400],
+            "tagger": f"{LLM_PROVIDER}:{LLM_MODEL}"}
+
+def llm_chat(messages, timeout=60):
+    body = {"model": LLM_MODEL, "temperature": 0.2,
+            "response_format": {"type": "json_object"}, "messages": messages}
+    req = urllib.request.Request(LLM_BASE + "/chat/completions", data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {LLM_KEY}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            payload = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        detail = _redact(e.read().decode("utf-8", "replace")[:300])
+        if e.code == 429:
+            raise LLMRateLimitError(f"HTTP 429 {detail}") from None
+        raise RuntimeError(f"LLM HTTP {e.code}: {detail}") from None
+    content = payload["choices"][0]["message"]["content"]
+    return _parse_llm_json(content)
+
+def llm_tag(title, desc, source):
+    out = llm_chat([
+        {"role": "system", "content": LLM_PROMPT % ", ".join(sorted(POI_IDS))},
+        {"role": "user", "content": f"Source: {source}\nHeadline: {title}\nSnippet: {desc[:1200]}"},
+    ], timeout=40)
+    tag = _tag_from_out(out, title)
+    if not tag["summary"]:
+        tag["summary"] = title
+    return tag
+
+def llm_tag_batch(stories):
+    """Tag several stories in one request to stay within free-tier RPM limits."""
+    blocks = []
+    for i, s in enumerate(stories, 1):
+        blocks.append(f"{i}. id={s['id']}\nSource: {s['source']}\nHeadline: {s['title']}\nSnippet: {(s.get('desc') or '')[:800]}")
+    system = (LLM_PROMPT % ", ".join(sorted(POI_IDS))
+              + '\nWhen given multiple stories, return {"items":[...]} with one object per story, each including the provided id.')
+    user = 'Tag these stories. Return ONLY JSON of the form {"items":[...]} with one object per story, including its id.\n\n' + "\n\n".join(blocks)
+    out = llm_chat([{"role": "system", "content": system},
+                    {"role": "user", "content": user}], timeout=90)
+    rows = out.get("items") if isinstance(out, dict) else out
+    if not isinstance(rows, list):
+        rows = [out] if isinstance(out, dict) else []
+    by_id = {}
+    for obj in rows:
+        if not isinstance(obj, dict):
+            continue
+        tid = str(obj.get("id", ""))
+        if not tid:
+            continue
+        by_id[tid] = _tag_from_out(obj, next((s["title"] for s in stories if s["id"] == tid), ""))
+    return by_id
+
+def _store_event(it, tag):
+    ev = {"id": it["id"], "title": it["title"], "url": it["url"], "source": it["source"],
+          "date": it["published"][:10], "published": it["published"], **tag}
+    ev["regions"] = sorted({REGION_OF[p] for p in ev["poi_ids"]})
+    with lock:
+        state["events"][it["id"]] = ev
 
 # ---------------- news ingestion ----------------
 def parse_rss(raw, default_source):
@@ -226,8 +314,7 @@ def refresh_news():
     except Exception as e:
         log_err(f"GDELT: {e}")
     cutoff = datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)
-    llm_budget = LLM_MAX_PER_CYCLE
-    added = 0
+    pending, seen = [], set()
     for it in raw_items:
         if not it["title"] or not it["url"]: continue
         if datetime.fromisoformat(it["published"]) < cutoff: continue
@@ -236,24 +323,59 @@ def refresh_news():
         pois = match_pois(text)
         if not pois: continue  # keep only items we can place at region level
         key = norm_key(it["title"])
+        if key in seen: continue
+        seen.add(key)
         with lock:
-            if key in state["events"]: continue
-        tag = None
-        if LLM_KEY and llm_budget > 0:
-            llm_budget -= 1
+            if key in state["events"]: continue  # already tagged; do not re-send to the model
+        pending.append({"id": key, "title": it["title"], "url": it["url"], "source": it["source"],
+                        "published": it["published"], "desc": it["desc"], "pois": pois})
+
+    added = 0
+    llm_left = LLM_MAX_PER_CYCLE if LLM_KEY else 0
+    use_llm = bool(LLM_KEY)
+    i = 0
+    while i < len(pending):
+        if use_llm and llm_left > 0:
+            batch = pending[i:i + min(LLM_BATCH_SIZE, llm_left)]
             try:
-                tag = llm_tag(it["title"], it["desc"], it["source"])
-                if not tag["poi_ids"]: tag["poi_ids"] = pois
+                tagged = llm_tag_batch(batch)
+                for s in batch:
+                    tag = tagged.get(s["id"])
+                    if tag is None:
+                        tag = keyword_tag(s["title"], s["desc"]); tag["poi_ids"] = s["pois"]
+                    elif not tag["poi_ids"]:
+                        tag["poi_ids"] = s["pois"]
+                    _store_event(s, tag)
+                    added += 1
+                llm_left -= len(batch)
+                i += len(batch)
+                if use_llm and llm_left > 0 and i < len(pending):
+                    time.sleep(LLM_THROTTLE_SEC)
+                continue
+            except LLMRateLimitError as e:
+                log_err(f"LLM rate-limited, remaining stories use keywords: {e}")
+                use_llm = False
+                for s in batch:
+                    tag = keyword_tag(s["title"], s["desc"]); tag["poi_ids"] = s["pois"]
+                    _store_event(s, tag)
+                    added += 1
+                i += len(batch)
+                continue
             except Exception as e:
                 log_err(f"LLM tagging failed, using keywords: {e}")
-        if tag is None:
-            tag = keyword_tag(it["title"], it["desc"]); tag["poi_ids"] = pois
-        ev = {"id": key, "title": it["title"], "url": it["url"], "source": it["source"],
-              "date": it["published"][:10], "published": it["published"], **tag}
-        ev["regions"] = sorted({REGION_OF[p] for p in ev["poi_ids"]})
-        with lock:
-            state["events"][key] = ev
+                for s in batch:
+                    tag = keyword_tag(s["title"], s["desc"]); tag["poi_ids"] = s["pois"]
+                    _store_event(s, tag)
+                    added += 1
+                i += len(batch)
+                if use_llm and llm_left > 0 and i < len(pending):
+                    time.sleep(LLM_THROTTLE_SEC)
+                continue
+        s = pending[i]
+        tag = keyword_tag(s["title"], s["desc"]); tag["poi_ids"] = s["pois"]
+        _store_event(s, tag)
         added += 1
+        i += 1
     with lock:
         # prune old live events
         for k in [k for k, v in state["events"].items()
@@ -397,7 +519,8 @@ def main():
     if not OFFLINE:
         threading.Thread(target=loop, args=(refresh_news, NEWS_EVERY, "news"), daemon=True).start()
     threading.Thread(target=loop, args=(refresh_markets, MARKET_EVERY, "markets"), daemon=True).start()
-    print(f"OSINT Tracker running at http://{HOST}:{PORT}  (AI tagging: {'on, ' + LLM_MODEL if LLM_KEY else 'off, keyword fallback'})", flush=True)
+    ai = f"on, {LLM_PROVIDER} / {LLM_MODEL}" if LLM_KEY else "off, keyword fallback"
+    print(f"OSINT Tracker running at http://{HOST}:{PORT}  (AI tagging: {ai})", flush=True)
     try:
         srv = ThreadingHTTPServer((HOST, PORT), Handler)
     except OSError:

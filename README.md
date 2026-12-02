@@ -26,9 +26,10 @@ cp .env.example .env     # then put your key in .env
 ./run.sh
 ```
 
-Set `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`, default `gpt-4o-mini`). Any OpenAI-compatible
-endpoint works through `OPENAI_BASE_URL` (Groq, OpenRouter, or a local Ollama). Without a key the
-app tags stories with a keyword model and says so on every tag.
+Set `GEMINI_API_KEY` for free Gemini tagging (default model `gemini-3.5-flash-lite`).
+If that is unset, `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`, default `gpt-4o-mini`) works
+with any OpenAI-compatible endpoint through `OPENAI_BASE_URL` (Groq, OpenRouter, or a local Ollama).
+Without a key the app tags stories with a keyword model and says so on every tag.
 
 ## What it does
 
