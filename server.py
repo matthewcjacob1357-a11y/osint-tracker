@@ -32,11 +32,14 @@ MARKET_EVERY = int(os.environ.get("MARKET_REFRESH_MIN", "5")) * 60
 MAX_AGE_HOURS = max(1, int(os.environ.get("MAX_AGE_HOURS", "72")))
 REDDIT_CLIENT_ID = os.environ.get("REDDIT_CLIENT_ID", "").strip()
 REDDIT_CLIENT_SECRET = os.environ.get("REDDIT_CLIENT_SECRET", "").strip()
-REDDIT_ENABLED = os.environ.get("REDDIT_ENABLED", "1") != "0"
+# Reddit stays dormant unless official API credentials are set (anonymous access is blocked).
+REDDIT_ENABLED = bool(REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET) and os.environ.get("REDDIT_ENABLED", "1") != "0"
 REDDIT_BACKOFF_SEC = int(os.environ.get("REDDIT_BACKOFF_MIN", "60")) * 60
+BSKY_HANDLE = os.environ.get("BSKY_HANDLE", "").strip()
+BSKY_APP_PASSWORD = os.environ.get("BSKY_APP_PASSWORD", "").strip()
+BSKY_ENABLED = os.environ.get("BSKY_ENABLED", "1") != "0"
 CONTACT = os.environ.get("CONTACT", "github.com/matthewcjacob1357-a11y/osint-tracker")
-UA_SOCIAL = (f"web:osint-tracker:v1.2 (educational news dashboard, read-only, low volume; "
-             f"by /u/{os.environ.get('REDDIT_USERNAME', 'unknown')}; {CONTACT})")
+UA_SOCIAL = (f"web:osint-tracker:v1.3 (educational news dashboard, read-only, low volume; {CONTACT})")
 CORROBORATE_HOURS = int(os.environ.get("CORROBORATE_HOURS", "12"))
 SOCIAL_MAX_PER_CYCLE = int(os.environ.get("SOCIAL_MAX_PER_CYCLE", "20"))
 LLM_MAX_VISION = int(os.environ.get("LLM_MAX_VISION", "4"))
@@ -290,7 +293,7 @@ reasoning (one sentence on why oil prices / named stocks might react).
 Be conservative: use neutral/low when the link to markets is weak. This is not investment advice."""
 
 SOCIAL_PROMPT_EXTRA = """
-Stories marked SOCIAL POST are user content from Reddit, not verified news. For those ALSO include
+Stories marked SOCIAL POST are user content from Bluesky or Reddit, not verified news. For those ALSO include
 authenticity: {verdict: plausible|unverified|suspect, flags: [up to 3 short strings]}.
 plausible = specific, internally consistent, cites or links a source, no red flags.
 suspect = sensational/clickbait wording, impossible or contradictory claims, claims of secret info with no evidence,
@@ -309,8 +312,9 @@ class LLMRateLimitError(Exception):
 
 def _redact(text):
     text = text or ""
-    if LLM_KEY:
-        text = text.replace(LLM_KEY, "[REDACTED]")
+    for secret in (LLM_KEY, REDDIT_CLIENT_SECRET, BSKY_APP_PASSWORD):
+        if secret:
+            text = text.replace(secret, "[REDACTED]")
     return text
 
 def _parse_llm_json(text):
@@ -406,8 +410,10 @@ def llm_tag_batch(stories):
     for i, s in enumerate(stories, 1):
         if s.get("social"):
             so = s["social"]
-            blocks.append(f"{i}. id={s['id']}\nSOCIAL POST on Reddit r/{so.get('subreddit')} (unverified user content; "
-                          f"score {so['engagement'].get('score')}, link: {so.get('link') or 'none'}, has image: {bool(so.get('images'))})\n"
+            plat = so.get("platform") or ("Reddit" if so.get("subreddit") else "social")
+            who = ("r/" + so["subreddit"]) if so.get("subreddit") else ("@" + (so.get("handle") or "?"))
+            blocks.append(f"{i}. id={s['id']}\nSOCIAL POST on {plat} {who} (unverified user content; "
+                          f"link: {so.get('link') or 'none'}, has image: {bool(so.get('images'))})\n"
                           f"Text: {so['text'][:800]}")
         else:
             blocks.append(f"{i}. id={s['id']}\nSource: {s['source']}\nHeadline: {s['title']}\nSnippet: {(s.get('desc') or '')[:800]}")
@@ -441,7 +447,7 @@ def _store_event(it, tag):
     ev.setdefault("tickers", [])
     if it.get("social"):
         ev["social"] = it["social"]
-        ev["source_class"] = "Social / unverified"
+        ev["source_class"] = "Social · " + (it["social"].get("platform") or "social")
         ev["raw_impact"] = {"oil": ev["oil"], "defense": ev["defense"], "tickers": ev["tickers"], "reasoning": ev.get("reasoning", "")}
         ev["ai_text"] = tag.get("ai_text")
         ev["image_check"] = register_images(ev)
@@ -595,27 +601,37 @@ def window_cutoff():
     return datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
 
 def collect_reddit():
-    """Return (items, status). Anonymous mode backs off for an hour after a block."""
+    """Reddit is dormant unless official API credentials are configured."""
     if not REDDIT_ENABLED:
-        st = {"enabled": False, "ok": False, "count": 0, "note": "Disabled (REDDIT_ENABLED=0)."}
-    elif not (REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET) and time.time() < state["reddit_backoff_until"]:
-        with lock:
-            prev = dict(state["status"]["sources"].get("reddit") or {})
-        prev["note"] = (prev.get("note") or "") + " (backing off; next anonymous attempt in <= %d min)" % (REDDIT_BACKOFF_SEC // 60)
-        return [], prev
-    else:
-        items, st = social.fetch_reddit(REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, UA_SOCIAL, MAX_AGE_HOURS)
-        st["last"] = now_iso()
-        if st.get("blocked") and st.get("mode") == "anonymous":
-            state["reddit_backoff_until"] = time.time() + REDDIT_BACKOFF_SEC
+        st = {"enabled": False, "configured": False, "ok": False, "count": 0,
+              "note": "Dormant: Reddit is not used unless REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET are set."}
         with lock:
             state["status"]["sources"]["reddit"] = st
-        if not st["ok"]:
-            log_err("Reddit: " + st["note"][:200])
-        return items, st
+        return [], st
+    items, st = social.fetch_reddit(REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, UA_SOCIAL, MAX_AGE_HOURS)
+    st["last"] = now_iso()
+    st["configured"] = True
     with lock:
         state["status"]["sources"]["reddit"] = st
-    return [], st
+    if not st["ok"]:
+        log_err("Reddit: " + st["note"][:200])
+    return items, st
+
+def collect_bluesky():
+    if not BSKY_ENABLED:
+        st = {"enabled": False, "ok": False, "count": 0, "note": "Disabled (BSKY_ENABLED=0)."}
+        with lock:
+            state["status"]["sources"]["bluesky"] = st
+        return [], st
+    items, st = social.fetch_bluesky(UA_SOCIAL, MAX_AGE_HOURS,
+                                     handle=BSKY_HANDLE or None, app_password=BSKY_APP_PASSWORD or None)
+    st["last"] = now_iso()
+    st["search_auth"] = "app-password" if (BSKY_HANDLE and BSKY_APP_PASSWORD) else "public-only"
+    with lock:
+        state["status"]["sources"]["bluesky"] = st
+    if not st["ok"]:
+        log_err("Bluesky: " + st["note"][:200])
+    return items, st
 
 def _tag_pending(pending, llm):
     """Tag pending stories (batched, throttled); llm = {'left': n, 'on': bool}. Returns number stored."""
@@ -699,7 +715,13 @@ def refresh_news():
             log_err(f"GDELT: {e}")
     social_items = []
     try:
-        social_items, _ = collect_reddit()
+        bsky_items, _ = collect_bluesky()
+        social_items += bsky_items
+    except Exception as e:
+        log_err(f"Bluesky ingest error: {_redact(str(e))[:160]}")
+    try:
+        reddit_items, _ = collect_reddit()
+        social_items += reddit_items
     except Exception as e:
         log_err(f"Reddit ingest error: {_redact(str(e))[:160]}")
     cutoff = window_cutoff()
@@ -727,7 +749,9 @@ def refresh_news():
         if not MILITARY_TERMS.search(text) and not AIRCRAFT_TERMS.search(text) and not re.search(OIL_UP, text, re.I): continue
         pois = match_pois(text)
         if not pois: continue
-        key = "r" + hashlib.sha1(it["url"].encode()).hexdigest()[:15]
+        plat = (it.get("social") or {}).get("platform") or ""
+        prefix = "b" if plat == "Bluesky" else "r"
+        key = prefix + hashlib.sha1(it["url"].encode()).hexdigest()[:15]
         if key in seen: continue
         seen.add(key)
         with lock:
@@ -924,7 +948,9 @@ def main():
         threading.Thread(target=loop, args=(refresh_news, NEWS_EVERY, "news"), daemon=True).start()
     threading.Thread(target=loop, args=(refresh_markets, MARKET_EVERY, "markets"), daemon=True).start()
     ai = f"on, {LLM_PROVIDER} / {LLM_MODEL}" if LLM_KEY else "off, keyword fallback"
-    print(f"Recency window: {MAX_AGE_HOURS} h; Reddit: " + ("OAuth" if REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET else "anonymous attempt") if REDDIT_ENABLED else "Reddit off", flush=True)
+    print(f"Recency window: {MAX_AGE_HOURS} h; Bluesky: {'on' if BSKY_ENABLED else 'off'}"
+          f"{' (app-password search)' if BSKY_HANDLE and BSKY_APP_PASSWORD else ' (public author feeds; search if unblocked)'}; "
+          f"Reddit: {'OAuth' if REDDIT_ENABLED else 'dormant'}", flush=True)
     print(f"OSINT Tracker running at http://{HOST}:{PORT}  (AI tagging: {ai})", flush=True)
     try:
         srv = ThreadingHTTPServer((HOST, PORT), Handler)

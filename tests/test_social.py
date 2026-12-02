@@ -86,7 +86,34 @@ cl = Fake("403"); its, st = social.fetch_reddit("", "", "ua", 72, client=cl, sle
 assert not st["ok"] and st["blocked"] and cl.calls == 1 and "REDDIT_CLIENT_ID" in st["note"], st   # stops at first 403
 print("fetch ok")
 
+# --- Bluesky parse / scoring ---
+feed = {"feed": [{"post": {
+    "uri": "at://did:plc:x/app.bsky.feed.post/abc123xyz",
+    "indexedAt": (NOW - timedelta(hours=2)).isoformat().replace("+00:00","Z"),
+    "likeCount": 10, "repostCount": 2,
+    "author": {"handle": "twz.com", "displayName": "TWZ", "createdAt": "2024-11-18T21:52:17.346Z"},
+    "record": {"text": "Hangars on a Bab al-Mandeb Strait island airfield obliterated", "createdAt": (NOW - timedelta(hours=2)).isoformat()},
+    "embed": {"$type": "app.bsky.embed.external#view",
+              "external": {"uri": "https://www.twz.com/news-features/hangars", "title": "Hangars On Key Bab al-Mandeb Strait Island Airfield Obliterated"}},
+}}, {"reason": {"$type": "app.bsky.feed.defs#reasonRepost"}, "post": {"uri": "at://x/post/r", "indexedAt": NOW.isoformat(), "author": {"handle": "x"}, "record": {"text": "repost skip me navy"}}}]}
+bitems = social.parse_bsky_feed(feed, "outlet", {"twz.com": {"followersCount": 1798, "createdAt": "2024-11-18T21:52:17.346Z"}})
+assert len(bitems) == 1 and bitems[0]["social"]["tier"] == "outlet" and bitems[0]["social"]["account"]["domain_handle"]
+bev = dict(id="b1", title=bitems[0]["title"], published=bitems[0]["published"], social=bitems[0]["social"], source=bitems[0]["source"])
+cv = social.corroborate(bev, [{"id":"n1","title":"Hangars on Bab al-Mandeb island airfield obliterated after strikes","summary":"","source":"The War Zone","url":"https://www.twz.com/news-features/hangars","published":(NOW-timedelta(hours=1)).isoformat()}], 12)
+# same-link or similar should match
+assert cv["sources"] >= 1 or cv["link_outlet"], cv
+vb = social.score_authenticity(bev, cv)
+assert "news organisation" in " ".join(vb["reasons"])
+# uncorroborated community post stays unverified
+com = dict(bev, social=dict(bev["social"], tier="community", trust=0, account={"created": (NOW-timedelta(days=400)).isoformat(), "followers": 12, "domain_handle": False, "verified": False}))
+com["title"] = "I saw a secret hypersonic jet over my backyard in Ohio"
+com["social"]["text"] = com["title"]
+assert social.score_authenticity(com, {"sources": 0, "matches": [], "link_outlet": False})["label"] == "unverified"
+print("bluesky parse/score ok")
+
 # --- pipeline with stubbed Reddit + gate ---
+server.REDDIT_CLIENT_ID, server.REDDIT_CLIENT_SECRET, server.REDDIT_ENABLED = "id", "secret", True
+server.social.fetch_bluesky = lambda *a, **k: ([], {"enabled": True, "ok": True, "count": 0, "note": "stub"})
 server.load_seed()
 now_pub = lambda h: (NOW - timedelta(hours=h)).isoformat()
 server.state["events"]["m1"] = dict(main[0], poi_ids=[], regions=[], oil={"dir": "neutral", "conf": "low"}, defense={"dir": "neutral", "conf": "low"}, tickers=[])
@@ -108,7 +135,7 @@ rest = [e for e in evs.values() if "submarine" in e["title"]][0]
 assert rest["verification"]["label"] == "unverified", rest["verification"]
 assert rest["oil"]["dir"] == "neutral" and rest["tickers"] == [] and rest["market_counted"] is False, rest
 assert "Not counted" in rest["reasoning"]
-assert fords["market_counted"] is True and fords["source_class"] == "Social / unverified"
+assert fords["market_counted"] is True and fords["source_class"] == "Social · Reddit"
 print("pipeline ok; ford oil:", fords["oil"], "hormuz raw oil:", rest["raw_impact"]["oil"])
 # recency + archive
 cut = server.window_cutoff().isoformat()

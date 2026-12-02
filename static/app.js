@@ -87,7 +87,8 @@ function authHtml(e) {
 function eventHtml(e, showPlaces = true) {
   const places = showPlaces ? e.poi_ids.map((id) => { const p = POIS.find((x) => x.id === id); return p ? `<span class="poi-link" data-poi="${id}">${esc(p.name.split(" (")[0])}</span>` : ""; }).join(", ") : "";
   const when = e.seed ? `<span title="Curated background story">${esc(e.date)} · curated</span>` : `<span title="${esc(new Date(e.published).toLocaleString())}">${timeAgo(e.published)}</span>`;
-  const soc = e.social ? `<span class="tag social" title="User-generated post, not verified reporting">Social / unverified</span>${e.verification ? `<span class="tag auth-${(AUTH[e.verification.label] || AUTH.unverified)[0]}">${esc((AUTH[e.verification.label] || AUTH.unverified)[1])}</span>` : ""}` : "";
+  const plat = (e.social && e.social.platform) || (e.source_class || "Social").replace(/^Social · /, "") || "social";
+  const soc = e.social ? `<span class="tag social" title="User-generated post, not verified reporting">Social · ${esc(plat)}</span>${e.verification ? `<span class="tag auth-${(AUTH[e.verification.label] || AUTH.unverified)[0]}">${esc((AUTH[e.verification.label] || AUTH.unverified)[1])}</span>` : ""}` : "";
   return `<div class="ev${e.social ? " is-social" : ""}${e.archive ? " archived" : ""}">
     <h4><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a></h4>
     <div class="meta">${when}<span>· ${esc(e.source)}</span>${places ? `<span>· ${places}</span>` : ""}${e.archive ? `<span class="tag">archive</span>` : ""}${soc}</div>
@@ -131,12 +132,16 @@ function renderFeed() {
   const src = $("#fSrc").value, au = $("#fAuth").value;
   const q = $("#q").value.toLowerCase(), r = $("#fRegion").value, a = $("#fAsset").value, imp = $("#fImpact").value, sort = $("#fSort").value, seed = $("#fSeed").checked;
   const cat = $("#fCat") ? $("#fCat").value : "", cls = $("#fClass") ? $("#fClass").value : "";
-  let list = visibleEvents().filter((e) => (seed || !e.seed) && (!src || (src === "social" ? !!e.social : !e.social)) && (!au || (e.social && (e.verification || {}).label === au)) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls));
+  let list = visibleEvents().filter((e) => (seed || !e.seed) && (!src || (src === "social" ? !!e.social : src === "news" ? !e.social : (e.social && (e.social.platform || "").toLowerCase() === src))) && (!au || (e.social && (e.verification || {}).label === au)) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls));
   if (imp) { const [k, d] = imp.split(":"); list = list.filter((e) => e[k].dir === d); }
   const strength = (e) => Math.max(e.oil.dir !== "neutral" ? CONFW[e.oil.conf] : 0, e.defense.dir !== "neutral" ? CONFW[e.defense.conf] : 0);
   list.sort((x, y) => sort === "old" ? x.published.localeCompare(y.published) : sort === "conf" ? strength(y) - strength(x) || y.published.localeCompare(x.published) : y.published.localeCompare(x.published));
-  const rd = (STATUS.sources || {}).reddit;
-  const rdNote = rd && (!rd.enabled || !rd.ok) ? `<div class="banner">Reddit: ${esc(rd.note || "not available")}</div>` : "";
+  const srcs = STATUS.sources || {};
+  const rd = srcs.reddit, bk = srcs.bluesky;
+  const notes = [];
+  if (rd && rd.configured && !rd.ok) notes.push("Reddit: " + (rd.note || "not available"));
+  if (bk && bk.enabled && !bk.ok) notes.push("Bluesky: " + (bk.note || "not available"));
+  const rdNote = notes.length ? `<div class="banner">${notes.map(esc).join("<br>")}</div>` : "";
   const arch = !ARCHIVE && ARCHIVED_N ? ` · ${ARCHIVED_N} older background stor${ARCHIVED_N === 1 ? "y" : "ies"} hidden (tick “Show archive” to see them)` : "";
   $("#feed").innerHTML = rdNote + (list.length ? `<div class="muted" style="margin-bottom:6px">${list.length} events · newest first · only the last ${WINDOW_H}h${arch}</div>` + list.map((e) => eventHtml(e)).join("") : `<div class="empty">No events match these filters in the last ${WINDOW_H}h${arch}.</div>`);
   const regs = Object.entries(IMPACT);
@@ -187,8 +192,12 @@ async function loadAll() {
   POIS = pois; EVENTS = ev.events; IMPACT = ev.impact; MARKETS = mk; STATUS = st; WINDOW_H = ev.window_hours || 72; ARCHIVED_N = ev.archived_count || 0;
   drawPois(); fillFilters(); renderFeed(); renderMarkets(); renderPlaceHint();
   const t = st.news_last ? new Date(st.news_last).toLocaleTimeString() : "pending";
-  const rd = (st.sources || {}).reddit;
-  $("#status").textContent = `${st.event_count} events (last ${WINDOW_H}h) · ${st.social_count || 0} Reddit · news ${t} · Reddit ${rd ? (rd.ok ? "on" : rd.enabled ? "blocked" : "off") : "…"} · AI ${st.llm ? "on" : "off"}`;
+  const srcs = st.sources || {};
+  const bk = srcs.bluesky, rd = srcs.reddit;
+  const socialBits = [];
+  if (bk) socialBits.push(`Bluesky ${bk.ok ? "on" : (bk.enabled ? "issue" : "off")}`);
+  if (rd && rd.configured) socialBits.push(`Reddit ${rd.ok ? "on" : "issue"}`);
+  $("#status").textContent = `${st.event_count} events (last ${WINDOW_H}h) · ${st.social_count || 0} social · news ${t} · ${socialBits.join(" · ") || "social off"} · AI ${st.llm ? "on" : "off"}`;
 }
 
 document.addEventListener("click", (e) => {

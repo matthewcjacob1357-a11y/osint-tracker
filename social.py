@@ -1,12 +1,15 @@
-"""Reddit ingestion + authenticity heuristics for OSINT Tracker (stdlib only).
+"""Social sources + authenticity heuristics for OSINT Tracker (stdlib only).
 
-Reddit is the only social source. Two access modes:
-  * OAuth (preferred): official API, client-credentials, needs REDDIT_CLIENT_ID/SECRET
-    (Reddit requires approval for API access).
-  * Anonymous public JSON (fallback): gentle, descriptive User-Agent, stops at the
-    first 403/429 and backs off for an hour. Reddit blocks many hosting IPs, so
-    this may not work from every host; the app reports per-source status honestly.
-No attempt is made to evade Reddit's blocks.
+Bluesky is the active social source:
+  * Public AppView author feeds (unauthenticated getAuthorFeed / getProfiles) for a
+    curated list of defense/aviation outlets and journalists.
+  * Keyword search via the official app.bsky.feed.searchPosts endpoint (correct
+    casing only). Unauthenticated search is often 403 from hosting IPs; if
+    BSKY_HANDLE and BSKY_APP_PASSWORD are set, the app signs in and retries.
+    No case-variant or other workarounds are used.
+
+Reddit is dormant unless REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET are set
+(OAuth only; anonymous attempts are not made automatically).
 
 Authenticity check = HEURISTIC scoring, never proof. See score_authenticity().
 """
@@ -45,6 +48,42 @@ KNOWN_OUTLETS = {
     "militarytimes.com", "timesofisrael.com", "kyivindependent.com", "npr.org", "politico.com",
     "axios.com", "cbsnews.com", "nbcnews.com", "abcnews.go.com", "france24.com", "dw.com",
 }
+
+
+BSKY_API = "https://public.api.bsky.app/xrpc"
+BSKY_AUTH_API = "https://bsky.social/xrpc"
+
+# (handle, tier). outlet = news organisation's own account; journalist = named
+# reporter on a curated list (identity not independently verified).
+BSKY_ACCOUNTS = [
+    ("twz.com", "outlet"), ("theaviationist.com", "outlet"),
+    ("breakingdefense.com", "outlet"), ("usni.org", "outlet"),
+    ("navalnews.com", "outlet"), ("taskandpurpose.com", "outlet"),
+    ("defensenews.bsky.social", "outlet"), ("defenseone.bsky.social", "outlet"),
+    ("starsandstripes.bsky.social", "outlet"),
+    ("franticgoat.bsky.social", "journalist"), ("howardaltman.bsky.social", "journalist"),
+    ("stephenlosey.bsky.social", "journalist"), ("bychrisgordon.bsky.social", "journalist"),
+    ("beverstine.bsky.social", "journalist"),
+]
+
+# Official searchPosts queries (used only when unauthenticated search works, or
+# when a Bluesky app password is configured).
+BSKY_QUERIES = [
+    "carrier strike group", "carrier group", "B-21 Raider", "NGAD F-47",
+    "collaborative combat aircraft CCA", "hypersonic test", "mystery aircraft UAP",
+    "Strait of Hormuz", "Taiwan Strait", "Red Sea Houthi",
+    "military deployment", "prototype aircraft",
+]
+
+BSKY_KW = re.compile(
+    r"\b(military|navy|naval|army|air force|airforce|missile|drone|fighter|bomber|jet|"
+    r"carrier|destroyer|submarine|warship|strike|airstrike|deploy|pentagon|nato|iran|"
+    r"israel|ukraine|russia|china|taiwan|hormuz|red sea|houthi|north korea|"
+    r"b-21|f-47|f-35|f-22|ngad|cca|stealth|prototype|experimental|uap|ufo|aircraft|"
+    r"oil|sanction|ceasefire|troops|war|hypersonic|raider|aviation|defense|defence)\b", re.I)
+
+ACCOUNT_TIER = {h: t for h, t in BSKY_ACCOUNTS}
+
 
 _STOP = set("""the a an of to in on at for and or with by from as is are was were be been it its this that
 these those after over into new says said reports report amid about up out more than has have had will
@@ -91,6 +130,234 @@ def _http_json(url, headers, data=None, timeout=15):
 
 
 # ------------------------------------------------------------------ Reddit --
+
+# ----------------------------------------------------------------- Bluesky --
+def _bsky_item(post, tier=None, profiles=None):
+    """Convert one Bluesky post view to an item dict, or None if unusable."""
+    profiles = profiles or {}
+    rec = post.get("record") or {}
+    text = (rec.get("text") or "").strip()
+    if not text:
+        return None
+    author = post.get("author") or {}
+    handle = author.get("handle") or ""
+    embed = post.get("embed") or {}
+    media = embed.get("media") or {}
+    ext = embed.get("external") or media.get("external") or {}
+    imgs = [i.get("fullsize") for i in (embed.get("images") or media.get("images") or []) if i.get("fullsize")]
+    link = ext.get("uri")
+    if not link:
+        for fc in rec.get("facets") or []:
+            for ft in fc.get("features") or []:
+                if ft.get("uri"):
+                    link = ft["uri"]
+                    break
+    # indexedAt is when the network first saw the post; createdAt is author-supplied
+    # and can be backdated, so recency uses indexedAt.
+    indexed = parse_iso(post.get("indexedAt")) or parse_iso(rec.get("createdAt"))
+    if not indexed:
+        return None
+    rkey = (post.get("uri") or "").rsplit("/", 1)[-1]
+    if not rkey:
+        return None
+    prof = profiles.get(handle) or {}
+    title = text.split("\n", 1)[0].strip()
+    if len(title) > 170:
+        title = title[:167].rstrip() + "..."
+    if ext.get("title") and len(title) < 25:
+        title = ext["title"]
+    tier = tier or ACCOUNT_TIER.get(handle, "community")
+    return {
+        "title": title,
+        "summary": (text + (" — " + ext["title"] if ext.get("title") and ext["title"] not in text else ""))[:900],
+        "url": f"https://bsky.app/profile/{handle}/post/{rkey}",
+        "source": f"@{handle} (Bluesky)",
+        "published": indexed.astimezone(timezone.utc).isoformat(),
+        "social": {
+            "platform": "Bluesky", "handle": handle, "display": author.get("displayName") or handle,
+            "tier": tier, "text": text[:1000], "link": link, "images": imgs[:2],
+            "account": {
+                "created": author.get("createdAt") or prof.get("createdAt"),
+                "followers": prof.get("followersCount"),
+                "domain_handle": bool(handle) and not handle.endswith((".bsky.social", ".brid.gy")),
+                "verified": ((prof.get("verification") or author.get("verification") or {}).get("verifiedStatus") == "valid"),
+            },
+            "engagement": {"likes": post.get("likeCount"), "reposts": post.get("repostCount")},
+            "trust": {"outlet": 2, "journalist": 1}.get(tier, 0),
+        },
+    }
+
+
+def parse_bsky_feed(data, tier=None, profiles=None):
+    """Convert a getAuthorFeed response to item dicts (originals only, no reposts)."""
+    items = []
+    for f in data.get("feed", []):
+        if f.get("reason"):
+            continue
+        it = _bsky_item(f.get("post") or {}, tier, profiles)
+        if it:
+            items.append(it)
+    return items
+
+
+def parse_bsky_search(data, profiles=None):
+    items = []
+    for post in data.get("posts") or []:
+        it = _bsky_item(post, None, profiles)
+        if it:
+            items.append(it)
+    return items
+
+
+class BlueskySession:
+    """Optional authenticated session using a Bluesky app password (not the account password)."""
+
+    def __init__(self, handle, app_password, ua):
+        self.handle, self.app_password, self.ua = handle, app_password, ua
+        self.token, self.exp = None, 0
+
+    def _login(self):
+        if self.token and time.time() < self.exp - 60:
+            return
+        body = json.dumps({"identifier": self.handle, "password": self.app_password}).encode()
+        req = urllib.request.Request(
+            BSKY_AUTH_API + "/com.atproto.server.createSession", data=body,
+            headers={"User-Agent": self.ua, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            j = json.loads(r.read().decode())
+        self.token = j["accessJwt"]
+        self.exp = time.time() + 10 * 60  # refresh often; tokens last longer but we do not persist them
+
+    def headers(self, auth=False):
+        h = {"User-Agent": self.ua, "Accept": "application/json"}
+        if auth:
+            self._login()
+            h["Authorization"] = "Bearer " + self.token
+        return h
+
+
+def _bsky_get(path, params, ua, session=None, auth=False, timeout=15):
+    url = BSKY_API + "/" + path + "?" + urllib.parse.urlencode(params)
+    hdr = session.headers(auth=auth) if session else {"User-Agent": ua, "Accept": "application/json"}
+    return _http_json(url, hdr, timeout=timeout)
+
+
+def _topic_ok(it):
+    text = (it.get("title") or "") + " " + ((it.get("social") or {}).get("text") or "")
+    return bool(BSKY_KW.search(text))
+
+
+def fetch_bluesky(ua, max_age_hours, handle=None, app_password=None, accounts=None,
+                  queries=None, sleep=0.35, session=None):
+    """Fetch recent Bluesky posts. Returns (items, status).
+
+    Search uses only the official app.bsky.feed.searchPosts path. If that returns
+    403/401 and app-password credentials are provided, search is retried with a
+    session. Author feeds are always public and unauthenticated.
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
+    hdr = {"User-Agent": ua, "Accept": "application/json"}
+    accounts = accounts or BSKY_ACCOUNTS
+    queries = queries if queries is not None else BSKY_QUERIES
+    if session is None and handle and app_password:
+        session = BlueskySession(handle, app_password, ua)
+
+    profiles = {}
+    try:
+        q = "&".join("actors=" + urllib.parse.quote(h) for h, _ in accounts[:25])
+        for p in _http_json(f"{BSKY_API}/app.bsky.actor.getProfiles?{q}", hdr).get("profiles", []):
+            profiles[p.get("handle")] = p
+    except Exception:
+        pass
+
+    search_items, search_st = [], {"tried": False, "ok": False, "mode": None, "count": 0, "note": ""}
+    if queries:
+        search_st["tried"] = True
+        def _run_search(auth):
+            got, fail = [], []
+            for q in queries:
+                try:
+                    data = _bsky_get("app.bsky.feed.searchPosts", {"q": q, "limit": 20, "sort": "latest"},
+                                     ua, session, auth=auth)
+                    for it in parse_bsky_search(data, profiles):
+                        if parse_iso(it["published"]) >= cutoff and _topic_ok(it):
+                            got.append(it)
+                except urllib.error.HTTPError as e:
+                    fail.append(f"HTTP {e.code}")
+                    if e.code in (401, 403, 429):
+                        raise
+                except Exception as e:
+                    fail.append(type(e).__name__)
+                time.sleep(sleep)
+            return got, fail
+        try:
+            got, fail = _run_search(auth=False)
+            search_items, search_st["ok"] = got, True
+            search_st["mode"] = "public"
+            if fail:
+                search_st["note"] = "issues: " + ", ".join(fail[:3])
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403) and session is not None:
+                try:
+                    got, fail = _run_search(auth=True)
+                    search_items, search_st["ok"] = got, True
+                    search_st["mode"] = "app-password"
+                    if fail:
+                        search_st["note"] = "issues: " + ", ".join(fail[:3])
+                except Exception as e2:
+                    kind = type(e2).__name__
+                    code = getattr(e2, "code", "")
+                    search_st["note"] = (f"Unauthenticated search HTTP {e.code}; signed-in search failed "
+                                         f"({kind}{(' ' + str(code) if code else '')}). Check BSKY_HANDLE / BSKY_APP_PASSWORD.")
+            elif e.code in (401, 403):
+                search_st["mode"] = "blocked"
+                search_st["note"] = (f"Unauthenticated searchPosts returned HTTP {e.code}. "
+                                     "Set BSKY_HANDLE and BSKY_APP_PASSWORD (a Bluesky app password, not the account password) "
+                                     "to enable keyword search. Curated author feeds still work without login.")
+            else:
+                search_st["note"] = f"searchPosts HTTP {e.code}"
+        except Exception as e:
+            search_st["note"] = f"search failed: {type(e).__name__}"
+    search_st["count"] = len(search_items)
+
+    feed_items, ok, fail = [], 0, []
+    for acc, tier in accounts:
+        try:
+            data = _bsky_get("app.bsky.feed.getAuthorFeed",
+                             {"actor": acc, "limit": 25, "filter": "posts_no_replies"}, ua)
+            ok += 1
+            for it in parse_bsky_feed(data, tier, profiles):
+                if parse_iso(it["published"]) >= cutoff and _topic_ok(it):
+                    feed_items.append(it)
+        except Exception as e:
+            code = getattr(e, "code", "")
+            fail.append(f"{acc}: {type(e).__name__}{(' ' + str(code) if code else '')}")
+        time.sleep(sleep)
+
+    # newest first, unique by post URL
+    seen, items = set(), []
+    for it in sorted(search_items + feed_items, key=lambda x: x["published"], reverse=True):
+        if it["url"] in seen:
+            continue
+        seen.add(it["url"])
+        items.append(it)
+
+    note_parts = [f"author feeds {ok}/{len(accounts)} accounts, {len(feed_items)} posts"]
+    if search_st["tried"]:
+        if search_st["ok"]:
+            note_parts.append(f"search ({search_st['mode']}) {search_st['count']} posts")
+        else:
+            note_parts.append("search unavailable: " + (search_st["note"] or "failed"))
+    if fail:
+        note_parts.append("feed issues: " + ", ".join(fail[:3]))
+    status = {
+        "enabled": True, "ok": ok > 0 or search_st["ok"], "accounts_ok": ok,
+        "accounts_failed": len(fail), "count": len(items),
+        "search": search_st, "note": "; ".join(note_parts),
+    }
+    return items, status
+
+
 def parse_reddit_listing(data, sub, trust=0, mode="all"):
     items = []
     for ch in ((data or {}).get("data") or {}).get("children", []):
@@ -281,14 +548,18 @@ def score_authenticity(ev, corro, now=None):
 
     +  corroborated by >=2 independent outlets within the window .......... +3
     +  corroborated by 1 outlet, or links to a known outlet ................ +2
-    +  subreddit sourcing standards (+1 strict, -1 loose), account >90 days (+1, OAuth only)
+    +  Bluesky outlet account (+2), domain-verified handle (+1), official verification (+1),
+       curated journalist (+1), Reddit subreddit standards ±1, account >90 days (+1),
+       community followers >=1000 (+1) or <20 (-1)
     +  Gemini text review: plausible +1, suspect -2
     -  account <7 days old (-2), sensational/AI-text flags (via suspect)
     -  image: model flags likely AI/manipulated (-3 high, -1 medium),
        same image file seen earlier in this app (-1; -3 and "recycled" if >=7 days earlier)
     Label: likely_fake only on HARD evidence (recycled image >=7 days old, or
     vision model high-confidence AI/manipulation plus no corroboration);
-    likely_credible needs score >=3, no 'suspect' text review, AND (outlet corroboration, or an outlet link plus a 'plausible' text review); everything else is "unverified".
+    likely_credible needs score >=3, no 'suspect' text review, AND (outlet corroboration,
+    or an outlet-tier Bluesky account that links to its site or has a plausible text review,
+    or an outlet link plus a 'plausible' text review); everything else is "unverified".
     """
     now = now or datetime.now(timezone.utc)
     soc = ev.get("social") or {}
@@ -310,12 +581,32 @@ def score_authenticity(ev, corro, now=None):
     else:
         reasons.append("No mainstream outlet in this app's feeds has reported a matching story yet.")
 
+    platform = soc.get("platform") or ("Reddit" if soc.get("subreddit") else "social")
     tier = soc.get("tier")
-    t = soc.get("trust", 0)
-    if t:
-        score += t
-        reasons.append("r/%s has %s sourcing standards." % (soc.get("subreddit"), "stricter" if t > 0 else "looser"))
-    reasons.append("Anonymous Reddit account; treated as a rumor until corroborated.")
+    if tier == "outlet":
+        score += 2
+        reasons.append("Posted by a news organisation's own account (curated list).")
+        if acct.get("domain_handle"):
+            score += 1
+            reasons.append("Account handle is the outlet's own web domain (domain-verified identity).")
+        if acct.get("verified"):
+            score += 1
+            reasons.append("Bluesky lists this account as verified.")
+    elif tier == "journalist":
+        score += 1
+        reasons.append("Named reporter's account from a curated list (identity not independently verified).")
+        if acct.get("verified"):
+            score += 1
+            reasons.append("Bluesky lists this account as verified.")
+    else:
+        t = soc.get("trust", 0)
+        if t and soc.get("subreddit"):
+            score += t
+            reasons.append("r/%s has %s sourcing standards." % (soc.get("subreddit"), "stricter" if t > 0 else "looser"))
+        reasons.append(f"{platform} community/anonymous account; treated as a rumor until corroborated.")
+        if acct.get("verified"):
+            score += 1
+            reasons.append("Bluesky lists this account as verified.")
 
     created = parse_iso(acct.get("created"))
     if created:
@@ -323,9 +614,17 @@ def score_authenticity(ev, corro, now=None):
         if age < 7:
             score -= 2
             reasons.append(f"Account is only {age} day(s) old.")
-        elif age > 90:
+        elif age > 90 and tier != "outlet":
             score += 1
             reasons.append(f"Established account (~{age} days old).")
+    fol = acct.get("followers")
+    if isinstance(fol, int):
+        if fol >= 1000 and tier == "community":
+            score += 1
+            reasons.append(f"Account has {fol:,} followers (popularity is not the same as reliability).")
+        elif fol < 20 and tier == "community":
+            score -= 1
+            reasons.append(f"Very small account ({fol} followers).")
 
     txt = ev.get("ai_text")
     text_state = "not_run"
@@ -376,7 +675,10 @@ def score_authenticity(ev, corro, now=None):
 
     if hard_fake:
         label = "likely_fake"
-    elif score >= 3 and text_state != "suspect" and (n >= 1 or (corro.get("link_outlet") and text_state == "plausible")):
+    elif score >= 3 and text_state != "suspect" and (
+            n >= 1
+            or (tier == "outlet" and (corro.get("link_outlet") or text_state == "plausible"))
+            or (corro.get("link_outlet") and text_state == "plausible")):
         label = "likely_credible"
     else:
         label = "unverified"
