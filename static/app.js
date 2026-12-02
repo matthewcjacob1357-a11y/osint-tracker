@@ -1,0 +1,169 @@
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const COLORS = { base: "#58a6ff", chokepoint: "#f0b429", region: "#bc8cff" };
+const ARROW = { up: "↑", down: "↓", neutral: "→" };
+const CONFW = { low: 1, medium: 2, high: 3 };
+let POIS = [], EVENTS = [], IMPACT = {}, MARKETS = null, selected = null;
+const layers = { base: L.layerGroup(), chokepoint: L.layerGroup(), region: L.layerGroup() };
+const markerById = {};
+
+// ---------- map ----------
+const map = L.map("map", { worldCopyJump: true, minZoom: 2, maxZoom: 9, zoomSnap: 0.5 }).setView([25, 40], 2.5);
+const esriAttr = 'Tiles &copy; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const dark = L.layerGroup([
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: esriAttr }),
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }),
+]).addTo(map);
+const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
+L.control.layers({ "Dark (Esri)": dark, "Street (OpenStreetMap)": osm }, null, { position: "bottomleft" }).addTo(map);
+Object.values(layers).forEach((l) => l.addTo(map));
+
+function eventsFor(id) { return EVENTS.filter((e) => e.poi_ids.includes(id)); }
+function recentCount(id) { return eventsFor(id).length; }
+
+function drawPois() {
+  Object.values(layers).forEach((l) => l.clearLayers());
+  for (const p of POIS) {
+    const n = recentCount(p.id);
+    let m;
+    if (p.type === "region") {
+      L.circle([p.lat, p.lon], { radius: (p.radius || 600) * 1000, color: COLORS.region, weight: 1, fillOpacity: 0.08 + Math.min(n, 8) * 0.02, interactive: false }).addTo(layers.region);
+      m = L.circleMarker([p.lat, p.lon], { radius: 7 + Math.min(n, 10), color: COLORS.region, weight: 2, fillColor: COLORS.region, fillOpacity: 0.55 });
+    } else if (p.type === "chokepoint") {
+      const s = 14 + Math.min(n, 8) * 1.5;
+      m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", iconSize: [s, s], html: `<div class="poi-icon" style="width:${s}px;height:${s}px;background:${COLORS.chokepoint};transform:rotate(45deg);border:2px solid #0e1116;border-radius:3px"><span style="transform:rotate(-45deg)">${n || ""}</span></div>` }) });
+    } else {
+      m = L.circleMarker([p.lat, p.lon], { radius: 5 + Math.min(n, 6), color: "#0e1116", weight: 1.5, fillColor: COLORS.base, fillOpacity: 0.95 });
+    }
+    m.bindTooltip(`${esc(p.name)}${n ? ` · ${n} event${n > 1 ? "s" : ""}` : ""}`);
+    m.on("click", () => selectPoi(p.id, false));
+    m.addTo(layers[p.type]);
+    markerById[p.id] = m;
+  }
+}
+
+function flyTo(id, instant = false) {
+  if (id === "world") return map.flyTo([25, 40], 2.5);
+  const p = POIS.find((x) => x.id === id);
+  if (!p) return;
+  const z = p.type === "region" ? 4 : p.type === "chokepoint" ? 5.5 : 7;
+  if (instant) map.setView([p.lat, p.lon], z); else map.flyTo([p.lat, p.lon], z, { duration: 1.2 });
+}
+
+// ---------- rendering ----------
+function tagHtml(e) {
+  const t = (k, label) => `<span class="tag ${e[k].dir}">${label} ${ARROW[e[k].dir]} · ${e[k].conf}</span>`;
+  return `<div class="tags">${t("oil", "Oil")}${t("defense", "Defense")}<span class="tag">${esc(e.asset_type)}</span>${e.regions.map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</div>`;
+}
+function eventHtml(e, showPlaces = true) {
+  const places = showPlaces ? e.poi_ids.map((id) => { const p = POIS.find((x) => x.id === id); return p ? `<span class="poi-link" data-poi="${id}">${esc(p.name.split(" (")[0])}</span>` : ""; }).join(", ") : "";
+  return `<div class="ev">
+    <h4><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a></h4>
+    <div class="meta"><span>${esc(e.date)}</span><span>· ${esc(e.source)}</span>${places ? `<span>· ${places}</span>` : ""}</div>
+    ${e.summary && e.summary !== e.title ? `<p>${esc(e.summary)}</p>` : ""}
+    ${tagHtml(e)}
+    <p class="why">Why: ${esc(e.reasoning)} <i>(${esc(e.tagger || "")})</i></p>
+  </div>`;
+}
+
+function selectPoi(id, fly = true, instant = false) {
+  selected = id;
+  const p = POIS.find((x) => x.id === id);
+  if (!p) return;
+  if (fly) flyTo(id, instant);
+  const evs = eventsFor(id);
+  const oil = evs.reduce((s, e) => s + ({ up: 1, down: -1 }[e.oil.dir] || 0) * CONFW[e.oil.conf], 0);
+  const def = evs.reduce((s, e) => s + ({ up: 1, down: -1 }[e.defense.dir] || 0) * CONFW[e.defense.conf], 0);
+  const kind = { base: "Publicly known US base", chokepoint: "Shipping chokepoint", region: "Reported deployment area (region level)" }[p.type];
+  $("#tab-place").innerHTML = `<div class="place">
+    <div class="kind">${kind} · ${esc(p.region)}${p.oil ? ` · oil sensitivity: ${esc(p.oil)}` : ""}</div>
+    <h2>${esc(p.name)}</h2>
+    <p class="note">${esc(p.note)} <a href="${esc(p.ref)}" target="_blank" rel="noopener">Reference</a></p>
+    <div class="tags"><span class="tag ${oil > 0 ? "up" : oil < 0 ? "down" : ""}">Net oil signal ${oil > 0 ? "+" : ""}${oil}</span><span class="tag ${def > 0 ? "up" : def < 0 ? "down" : ""}">Net defense signal ${def > 0 ? "+" : ""}${def}</span><span class="tag">${evs.length} event${evs.length === 1 ? "" : "s"}</span></div>
+    <h3>News events</h3>
+    ${evs.length ? evs.map((e) => eventHtml(e, false)).join("") : `<p class="hint">No stories mention this place in the current window. Try Refresh, or look at the nearby deployment area.</p>`}
+  </div>`;
+  showTab("place");
+}
+
+function renderPlaceHint() {
+  if (selected) return selectPoi(selected, false);
+  const top = POIS.map((p) => [p, recentCount(p.id)]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  $("#tab-place").innerHTML = `<div class="place"><h2>Pick a place on the map</h2>
+    <p class="hint">Zoom and drag the map, then click a base (blue), chokepoint (yellow diamond) or reported deployment area (purple) to see its news, sources and market-impact tags.</p>
+    <h3>Most active right now</h3>${top.map(([p, n]) => `<div class="ev"><span class="poi-link" data-poi="${p.id}">${esc(p.name)}</span> <span class="muted">· ${n} events · ${esc(p.region)}</span></div>`).join("")}
+    <p class="disclaimer">Region-level public reporting only. Educational tool, not investment advice.</p></div>`;
+}
+
+function renderFeed() {
+  const q = $("#q").value.toLowerCase(), r = $("#fRegion").value, a = $("#fAsset").value, imp = $("#fImpact").value, sort = $("#fSort").value, seed = $("#fSeed").checked;
+  let list = EVENTS.filter((e) => (seed || !e.seed) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a));
+  if (imp) { const [k, d] = imp.split(":"); list = list.filter((e) => e[k].dir === d); }
+  const strength = (e) => Math.max(e.oil.dir !== "neutral" ? CONFW[e.oil.conf] : 0, e.defense.dir !== "neutral" ? CONFW[e.defense.conf] : 0);
+  list.sort((x, y) => sort === "old" ? x.published.localeCompare(y.published) : sort === "conf" ? strength(y) - strength(x) || y.published.localeCompare(x.published) : y.published.localeCompare(x.published));
+  $("#feed").innerHTML = list.length ? `<div class="muted" style="margin-bottom:6px">${list.length} events</div>` + list.map((e) => eventHtml(e)).join("") : `<div class="empty">No events match these filters.</div>`;
+  const regs = Object.entries(IMPACT);
+  const sg = (x) => `<span class="${x > 0.2 ? "pos" : x < -0.2 ? "neg" : ""}">${x > 0 ? "+" : ""}${x.toFixed(1)}</span>`;
+  $("#impact").innerHTML = regs.length ? regs.map(([reg, v]) => `<div class="imp" title="Average impact tag per story in the last 72h, -3 (strong down) to +3 (strong up)"><b>${esc(reg)} · 72h</b>Oil ${sg(v.oil_avg)} · Def ${sg(v.defense_avg)} <span class="muted">(${v.events})</span></div>`).join("") : "";
+}
+
+function fillFilters() {
+  const regions = [...new Set(POIS.map((p) => p.region))].sort();
+  const assets = [...new Set(EVENTS.map((e) => e.asset_type))].sort();
+  const keep = (sel, vals, first) => { const v = sel.value; sel.innerHTML = `<option value="">${first}</option>` + vals.map((x) => `<option>${esc(x)}</option>`).join(""); sel.value = vals.includes(v) ? v : ""; };
+  keep($("#fRegion"), regions, "All regions");
+  keep($("#fAsset"), assets, "All asset types");
+}
+
+function spark(series, w = 400, h = 46) {
+  const v = series.map((s) => s.c); if (v.length < 2) return "";
+  const min = Math.min(...v), max = Math.max(...v), sx = w / (v.length - 1), sy = (h - 4) / (max - min || 1);
+  const pts = v.map((c, i) => `${(i * sx).toFixed(1)},${(h - 2 - (c - min) * sy).toFixed(1)}`).join(" ");
+  const col = v[v.length - 1] >= v[0] ? "#3fb950" : "#f85149";
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none"><polyline fill="none" stroke="${col}" stroke-width="1.5" points="${pts}"/></svg>`;
+}
+const pct = (x) => x == null ? "–" : `<span class="${x >= 0 ? "pos" : "neg"}">${x >= 0 ? "+" : ""}${x.toFixed(2)}%</span>`;
+
+function renderMarkets() {
+  if (!MARKETS || !MARKETS.quotes.length) { $("#tab-markets").innerHTML = `<div class="empty">Loading prices…</div>`; return; }
+  const qs = MARKETS.quotes;
+  $("#ticker").innerHTML = qs.map((q) => `<span class="t"><span class="sym">${esc(q.symbol.replace("=F", ""))}</span>${q.price.toFixed(2)} ${pct(q.chg_1d)}</span>`).join("");
+  const block = (kind, title) => `<h3>${title}</h3>` + qs.filter((q) => q.kind === kind).map((q) => `<div class="q">
+      <div class="row"><div><b>${esc(q.symbol)}</b> <span class="nm">${esc(q.name)}</span></div><div class="px">$${q.price.toFixed(2)}</div></div>
+      <div class="chg"><span>1D ${pct(q.chg_1d)}</span><span>5D ${pct(q.chg_5d)}</span><span>1M ${pct(q.chg_1m)}</span></div>
+      ${spark(q.series)}
+      <div class="muted">3-month daily closes${q.stale ? " · bundled snapshot (live fetch failed)" : q.as_of ? ` · last trade ${new Date(q.as_of).toLocaleString()}` : ""}</div></div>`).join("");
+  $("#tab-markets").innerHTML = block("oil", "Crude oil") + block("defense", "Defense stocks & ETF") +
+    `<p class="disclaimer">Source: ${esc(MARKETS.source)}. Fetched ${new Date(MARKETS.fetched).toLocaleTimeString()}. Front-month futures roll between contracts, which can cause jumps. Not investment advice.</p>`;
+}
+
+function showTab(name) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
+}
+
+// ---------- data ----------
+async function loadAll() {
+  const [pois, ev, mk, st] = await Promise.all(["/api/pois", "/api/events", "/api/markets", "/api/status"].map((u) => fetch(u).then((r) => r.json())));
+  POIS = pois; EVENTS = ev.events; IMPACT = ev.impact; MARKETS = mk;
+  drawPois(); fillFilters(); renderFeed(); renderMarkets(); renderPlaceHint();
+  const t = st.news_last ? new Date(st.news_last).toLocaleTimeString() : "pending";
+  $("#status").textContent = `${st.event_count} events · news ${t} · AI tagging ${st.llm ? "on" : "off (keywords)"}`;
+}
+
+document.addEventListener("click", (e) => {
+  const poi = e.target.closest("[data-poi]"); if (poi) return selectPoi(poi.dataset.poi);
+  const fly = e.target.closest("[data-fly]"); if (fly) { flyTo(fly.dataset.fly); if (fly.dataset.fly !== "world") selectPoi(fly.dataset.fly, false); return; }
+  const tab = e.target.closest("[data-tab]"); if (tab) return showTab(tab.dataset.tab);
+});
+document.querySelectorAll("[data-layer]").forEach((cb) => cb.addEventListener("change", () => cb.checked ? layers[cb.dataset.layer].addTo(map) : map.removeLayer(layers[cb.dataset.layer])));
+["#q", "#fRegion", "#fAsset", "#fImpact", "#fSort", "#fSeed"].forEach((s) => $(s).addEventListener("input", renderFeed));
+$("#refreshBtn").addEventListener("click", async () => { $("#refreshBtn").disabled = true; await fetch("/api/refresh", { method: "POST" }); setTimeout(() => { loadAll(); $("#refreshBtn").disabled = false; }, 15000); });
+
+// deep links: #poi=hormuz or #tab=markets
+loadAll().then(() => {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("poi")) selectPoi(h.get("poi"), true, true);
+  if (h.get("tab")) showTab(h.get("tab"));
+});
+setInterval(loadAll, 60000);

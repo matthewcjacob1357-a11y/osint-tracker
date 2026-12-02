@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSINT Tracker · US Military Posture & Markets</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b>OSINT Tracker</b><span>Publicly reported US military posture → oil &amp; defense stocks</span></div>
+  <div id="ticker" class="ticker"></div>
+  <div class="hdr-right"><span id="status" class="muted"></span><button id="refreshBtn" title="Pull news and prices now">Refresh</button></div>
+</header>
+<main>
+  <section id="mapWrap">
+    <div id="map"></div>
+    <div class="map-ctl">
+      <div class="jump">
+        <button data-fly="world">World</button><button data-fly="hormuz">Hormuz</button><button data-fly="red-sea">Red Sea</button>
+        <button data-fly="taiwan-strait">Taiwan Strait</button><button data-fly="eastern-europe">Europe</button><button data-fly="caribbean">Caribbean</button>
+      </div>
+      <div class="layers">
+        <label><input type="checkbox" data-layer="base" checked><i class="dot base"></i>Bases</label>
+        <label><input type="checkbox" data-layer="chokepoint" checked><i class="dot chokepoint"></i>Chokepoints</label>
+        <label><input type="checkbox" data-layer="region" checked><i class="dot region"></i>Reported deployment areas</label>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <nav class="tabs">
+      <button data-tab="place" class="active">Place</button><button data-tab="feed">Event feed</button>
+      <button data-tab="markets">Markets</button><button data-tab="about">About</button>
+    </nav>
+    <div id="tab-place" class="tab active"></div>
+    <div id="tab-feed" class="tab">
+      <div class="filters">
+        <input id="q" placeholder="Search headlines…">
+        <select id="fRegion"><option value="">All regions</option></select>
+        <select id="fAsset"><option value="">All asset types</option></select>
+        <select id="fImpact">
+          <option value="">Any market impact</option><option value="oil:up">Oil ↑</option><option value="oil:down">Oil ↓</option>
+          <option value="defense:up">Defense ↑</option><option value="defense:down">Defense ↓</option>
+        </select>
+        <select id="fSort"><option value="new">Newest first</option><option value="conf">Strongest impact first</option><option value="old">Oldest first</option></select>
+        <label class="chk"><input type="checkbox" id="fSeed" checked> include curated seed events</label>
+      </div>
+      <div id="impact"></div>
+      <div id="feed"></div>
+    </div>
+    <div id="tab-markets" class="tab"></div>
+    <div id="tab-about" class="tab">
+      <h3>What this is</h3>
+      <p>A personal, educational dashboard that collects <b>public news reporting</b> about US military deployments and defense deals, pins each story to a <b>region, chokepoint or publicly known base</b>, and estimates how it could move oil prices and US defense stocks.</p>
+      <h3>Sources</h3>
+      <p>RSS from USNI News, the US Department of War (DoD), Defense News and Breaking Defense; Google News searches (which surface Reuters, AP, CNBC and others); and the GDELT DOC 2.0 API. Prices come from Yahoo Finance and are delayed at least 15 minutes. Curated seed events were researched on Dec 2, 2026 and link to their sources.</p>
+      <h3>How tagging works</h3>
+      <p>With an <code>OPENAI_API_KEY</code> set (or any OpenAI-compatible endpoint via <code>OPENAI_BASE_URL</code>), an LLM writes a two-sentence summary and an impact tag for each new story. Without a key, a keyword model tags it: supply-risk words (Hormuz, tanker, blockade…) push oil ↑, de-escalation words push oil ↓, contract/interceptor/arms-sale words push defense ↑. Keyword tags are always low or medium confidence.</p>
+      <p>The impact strip sums the last 72 hours of tags per region (+1/−1, weighted ×1/×2/×3 by confidence) so you can compare the news signal with what prices actually did.</p>
+      <h3>Scope &amp; limits</h3>
+      <ul>
+        <li>Region-level only. Map markers are region centres, chokepoints and well-known public bases, never unit positions.</li>
+        <li>No live aircraft (ADS-B) or ship (AIS) transponder tracking.</li>
+        <li>News can be wrong or disputed (for example, Iranian claims that a US official denies). Always open the source.</li>
+        <li>Impact tags are rough guesses for learning how markets react. <b>This is not investment advice.</b></li>
+      </ul>
+    </div>
+  </aside>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

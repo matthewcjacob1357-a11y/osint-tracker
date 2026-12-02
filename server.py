@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""OSINT Tracker - public-news dashboard of reported US military deployments
+and their likely effect on oil and defense stocks.
+
+Standard library only: run with `python3 server.py` and open http://127.0.0.1:8787
+
+Scope: public news reporting only, aggregated to region level. This app does
+NOT ingest ADS-B / AIS transponder feeds or produce coordinates of individual
+units. Educational tool, not investment advice.
+"""
+import hashlib, html, json, os, re, threading, time, urllib.parse, urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(ROOT, "data")
+STATIC = os.path.join(ROOT, "static")
+CACHE_FILE = os.path.join(DATA, "cache.json")
+
+HOST = os.environ.get("HOST", "0.0.0.0")
+PORT = int(os.environ.get("PORT", "8787"))
+NEWS_EVERY = int(os.environ.get("NEWS_REFRESH_MIN", "15")) * 60
+MARKET_EVERY = int(os.environ.get("MARKET_REFRESH_MIN", "5")) * 60
+MAX_AGE_DAYS = int(os.environ.get("MAX_AGE_DAYS", "10"))
+LLM_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
+LLM_BASE = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+LLM_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+LLM_MAX_PER_CYCLE = int(os.environ.get("LLM_MAX_PER_CYCLE", "25"))
+OFFLINE = os.environ.get("OFFLINE", "") == "1"
+UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) osint-tracker/1.0"
+
+def gnews(q):
+    return "https://news.google.com/rss/search?" + urllib.parse.urlencode(
+        {"q": q + " when:3d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+
+FEEDS = [
+    ("USNI News", "https://news.usni.org/feed"),
+    ("US Dept. of War", "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=20"),
+    ("Defense News", "https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml"),
+    ("Breaking Defense", "https://breakingdefense.com/feed/"),
+    ("Google News", gnews('"US Navy" deployed OR "carrier strike group"')),
+    ("Google News", gnews('Pentagon troops deploy OR deployment')),
+    ("Google News", gnews('"Strait of Hormuz" OR "Red Sea" US Navy')),
+    ("Google News", gnews('"Taiwan Strait" OR "South China Sea" US Navy')),
+    ("Google News", gnews('Pentagon contract award OR "arms sale" Lockheed OR RTX OR Northrop')),
+    ("Google News", gnews('oil prices Brent military')),
+]
+GDELT_QUERY = ('("US Navy" OR Pentagon OR "carrier strike group" OR "US troops") '
+               '(deploy OR deployed OR deployment OR blockade) sourcelang:english')
+
+MARKETS = [
+    ("CL=F", "WTI crude (front month)", "oil"),
+    ("BZ=F", "Brent crude (front month)", "oil"),
+    ("LMT", "Lockheed Martin", "defense"),
+    ("RTX", "RTX", "defense"),
+    ("NOC", "Northrop Grumman", "defense"),
+    ("GD", "General Dynamics", "defense"),
+    ("LHX", "L3Harris", "defense"),
+    ("ITA", "iShares US Aerospace & Defense ETF", "defense"),
+]
+
+MILITARY_TERMS = re.compile(r"\b(navy|naval|marine corps|marines|army|air force|pentagon|department of war|"
+    r"carrier|strike group|destroyer|warship|amphibious|troops|deploy\w*|military|missile|interceptor|"
+    r"blockade|centcom|eucom|indopacom|southcom|africom|fleet|f-35|patriot|arms sale|defense contract|"
+    r"hegseth|nato)\b", re.I)
+
+ASSET_RULES = [
+    ("Carrier strike group", r"carrier strike group|aircraft carrier|\bcvn-?\d+|\bcsg\b"),
+    ("Amphibious ready group", r"amphibious|\barg\b|\bmeu\b|marine expeditionary"),
+    ("Submarine", r"submarine|\bssn-?\d+"),
+    ("Surface combatants", r"destroyer|cruiser|frigate|warship|\bddg-?\d+"),
+    ("Air defense / missiles", r"patriot|thaad|interceptor|missile defense|pac-3|sm-6|sm-3"),
+    ("Aircraft (squadron level)", r"f-35|f-22|f-15|f-16|b-52|b-2|bomber|fighter jets|squadron"),
+    ("Ground forces", r"troops|soldiers|brigade|battalion|division|army"),
+    ("Arms sale", r"arms sale|foreign military sale|\bfms\b|to buy f-|approves sale"),
+    ("Contract", r"contract|award|order for|multiyear|multi-year"),
+    ("Strike / operation", r"\bstrike[sd]?\b|airstrike|operation\b|raid"),
+    ("Maritime security", r"tanker|mine|shipping|ukmto|escort"),
+    ("Policy / blockade", r"blockade|sanction|ceasefire|talks|agreement|deal"),
+]
+OIL_UP = r"hormuz|tanker|mine[sd]?\b|blockade|houthi|refiner|pipeline|oil export|escalat|attack on ship|seiz|sanction|strikes? on iran|close the strait"
+OIL_DOWN = r"ceasefire|truce|peace deal|agreement reached|reopen|de-?escalat|talks resume|withdraw|lifts? (the )?blockade|supply surplus"
+DEF_UP = r"contract|award|arms sale|interceptor|munition|replenish|budget increase|deploy|f-35|patriot|order for|stockpile|production|multiyear|multi-year|rearm"
+DEF_DOWN = r"budget cut|cancel|continuing resolution|shutdown|delay|cost overrun|behind schedule|withdraw"
+
+POIS = json.load(open(os.path.join(DATA, "pois.json")))
+POI_IDS = {p["id"] for p in POIS}
+REGION_OF = {p["id"]: p["region"] for p in POIS}
+
+lock = threading.Lock()
+state = {"events": {}, "markets": None, "status": {"news_last": None, "market_last": None,
+         "errors": [], "llm": bool(LLM_KEY), "llm_model": LLM_MODEL if LLM_KEY else None}}
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+def log_err(msg):
+    print("[warn]", msg, flush=True)
+    with lock:
+        state["status"]["errors"] = (state["status"]["errors"] + [f"{now_iso()} {msg}"])[-15:]
+
+def http_get(url, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+def clean(text):
+    text = re.sub(r"<[^>]+>", " ", html.unescape(text or ""))
+    return re.sub(r"\s+", " ", text).strip()
+
+# ---------------- tagging ----------------
+def match_pois(text):
+    t = text.lower()
+    hits = []
+    for p in POIS:
+        for kw in p["keywords"] + [p["name"].lower().split(" (")[0]]:
+            if re.search(r"(?<![a-z])" + re.escape(kw.lower()) + r"(?![a-z])", t):
+                hits.append(p["id"]); break
+    # prefer specific places (chokepoints/bases) but keep regions too; cap at 4
+    order = {"chokepoint": 0, "base": 1, "region": 2}
+    hits.sort(key=lambda i: order[next(p["type"] for p in POIS if p["id"] == i)])
+    return hits[:4]
+
+def keyword_tag(title, desc):
+    text = f"{title}. {desc}".lower()
+    asset = next((name for name, rx in ASSET_RULES if re.search(rx, text)), "General")
+    def direction(up, down):
+        u, d = len(re.findall(up, text)), len(re.findall(down, text))
+        if u > d: return "up", u - d
+        if d > u: return "down", d - u
+        return "neutral", 0
+    oil, on = direction(OIL_UP, OIL_DOWN)
+    dfn, dn = direction(DEF_UP, DEF_DOWN)
+    conf = lambda n: "medium" if n >= 2 else "low"
+    reasons = []
+    if oil != "neutral": reasons.append(f"oil {oil}: matched {'supply-risk' if oil=='up' else 'de-escalation'} keywords")
+    if dfn != "neutral": reasons.append(f"defense {dfn}: matched {'demand' if dfn=='up' else 'spending-risk'} keywords")
+    summary = desc if desc and len(desc) > 40 else ""
+    if len(summary) > 320: summary = summary[:317].rsplit(" ", 1)[0] + "..."
+    return {"asset_type": asset, "summary": summary,
+            "oil": {"dir": oil, "conf": conf(on) if oil != "neutral" else "low"},
+            "defense": {"dir": dfn, "conf": conf(dn) if dfn != "neutral" else "low"},
+            "reasoning": "; ".join(reasons) or "No strong market keywords (keyword fallback).",
+            "tagger": "keywords"}
+
+LLM_PROMPT = """You tag public news about US military activity for an educational dashboard.
+Return ONLY JSON with keys:
+summary (2 sentences, plain English, region-level only, never include coordinates),
+asset_type (one of: Carrier strike group, Amphibious ready group, Submarine, Surface combatants, Air defense / missiles, Aircraft (squadron level), Ground forces, Arms sale, Contract, Strike / operation, Maritime security, Policy / blockade, Market reaction, General),
+poi_ids (array, choose 0-3 from: %s),
+oil {dir: up|down|neutral, conf: low|medium|high},
+defense {dir: up|down|neutral, conf: low|medium|high},
+reasoning (one sentence on why oil prices / US defense stocks might react).
+Be conservative: use neutral/low when the link to markets is weak."""
+
+def llm_tag(title, desc, source):
+    body = {"model": LLM_MODEL, "temperature": 0.2,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": LLM_PROMPT % ", ".join(sorted(POI_IDS))},
+                         {"role": "user", "content": f"Source: {source}\nHeadline: {title}\nSnippet: {desc[:1200]}"}]}
+    req = urllib.request.Request(LLM_BASE + "/chat/completions", data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {LLM_KEY}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        out = json.loads(json.loads(r.read())["choices"][0]["message"]["content"])
+    norm = lambda d: {"dir": d.get("dir", "neutral") if d.get("dir") in ("up", "down", "neutral") else "neutral",
+                      "conf": d.get("conf", "low") if d.get("conf") in ("low", "medium", "high") else "low"}
+    return {"summary": str(out.get("summary", ""))[:500] or title,
+            "asset_type": str(out.get("asset_type", "General")),
+            "poi_ids": [i for i in out.get("poi_ids", []) if i in POI_IDS][:3],
+            "oil": norm(out.get("oil") or {}), "defense": norm(out.get("defense") or {}),
+            "reasoning": str(out.get("reasoning", ""))[:400], "tagger": f"llm:{LLM_MODEL}"}
+
+# ---------------- news ingestion ----------------
+def parse_rss(raw, default_source):
+    items = []
+    root = ET.fromstring(raw)
+    for it in root.iter("item"):
+        g = lambda tag: (it.findtext(tag) or "").strip()
+        title, link = clean(g("title")), g("link")
+        src_el = it.find("source")
+        source = clean(src_el.text) if src_el is not None and src_el.text else default_source
+        if default_source == "Google News" and " - " in title:
+            title, _, source = title.rpartition(" - ")
+        try:
+            dt = parsedate_to_datetime(g("pubDate")).astimezone(timezone.utc)
+        except Exception:
+            dt = datetime.now(timezone.utc)
+        desc = clean(g("description"))
+        if default_source == "Google News": desc = ""  # Google's description just repeats the headline
+        items.append({"title": title, "url": link, "source": source, "published": dt.isoformat(), "desc": desc})
+    return items
+
+def fetch_gdelt():
+    url = "https://api.gdeltproject.org/api/v2/doc/doc?" + urllib.parse.urlencode(
+        {"query": GDELT_QUERY, "mode": "artlist", "format": "json", "maxrecords": "60", "timespan": "2d", "sort": "datedesc"})
+    raw = http_get(url, timeout=25)
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        raise RuntimeError("GDELT rate-limited or returned non-JSON: " + raw[:80].decode(errors="ignore"))
+    out = []
+    for a in data.get("articles", []):
+        try:
+            dt = datetime.strptime(a["seendate"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        except Exception:
+            dt = datetime.now(timezone.utc)
+        out.append({"title": clean(a.get("title")), "url": a.get("url"), "source": a.get("domain", "GDELT"),
+                    "published": dt.isoformat(), "desc": ""})
+    return out
+
+def norm_key(title):
+    return hashlib.sha1(re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()[:90].encode()).hexdigest()[:16]
+
+def refresh_news():
+    raw_items = []
+    for name, url in FEEDS:
+        try:
+            raw_items += parse_rss(http_get(url), name)
+        except Exception as e:
+            log_err(f"feed {name} failed: {e}")
+        time.sleep(0.5)
+    try:
+        raw_items += fetch_gdelt()
+    except Exception as e:
+        log_err(f"GDELT: {e}")
+    cutoff = datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)
+    llm_budget = LLM_MAX_PER_CYCLE
+    added = 0
+    for it in raw_items:
+        if not it["title"] or not it["url"]: continue
+        if datetime.fromisoformat(it["published"]) < cutoff: continue
+        text = f"{it['title']}. {it['desc']}"
+        if not MILITARY_TERMS.search(text) and not re.search(OIL_UP, text, re.I): continue
+        pois = match_pois(text)
+        if not pois: continue  # keep only items we can place at region level
+        key = norm_key(it["title"])
+        with lock:
+            if key in state["events"]: continue
+        tag = None
+        if LLM_KEY and llm_budget > 0:
+            llm_budget -= 1
+            try:
+                tag = llm_tag(it["title"], it["desc"], it["source"])
+                if not tag["poi_ids"]: tag["poi_ids"] = pois
+            except Exception as e:
+                log_err(f"LLM tagging failed, using keywords: {e}")
+        if tag is None:
+            tag = keyword_tag(it["title"], it["desc"]); tag["poi_ids"] = pois
+        ev = {"id": key, "title": it["title"], "url": it["url"], "source": it["source"],
+              "date": it["published"][:10], "published": it["published"], **tag}
+        ev["regions"] = sorted({REGION_OF[p] for p in ev["poi_ids"]})
+        with lock:
+            state["events"][key] = ev
+        added += 1
+    with lock:
+        # prune old live events
+        for k in [k for k, v in state["events"].items()
+                  if not v.get("seed") and datetime.fromisoformat(v["published"]) < cutoff]:
+            del state["events"][k]
+        state["status"]["news_last"] = now_iso()
+        state["status"]["news_added_last"] = added
+    save_cache()
+    print(f"[news] {len(raw_items)} raw items, {added} new events", flush=True)
+
+def load_seed():
+    for s in json.load(open(os.path.join(DATA, "seed_events.json"))):
+        s = dict(s, seed=True, tagger="curated (researched Dec 2, 2026)",
+                 published=s["date"] + "T12:00:00+00:00")
+        s["regions"] = sorted({REGION_OF[p] for p in s["poi_ids"]})
+        state["events"][s["id"]] = s
+
+# ---------------- markets ----------------
+def fetch_quote(sym):
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=3mo&interval=1d"
+    d = json.loads(http_get(url))["chart"]["result"][0]
+    m = d["meta"]
+    closes = d["indicators"]["quote"][0]["close"]
+    series = [{"d": datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d"), "c": round(c, 2)}
+              for t, c in zip(d["timestamp"], closes) if c is not None]
+    return {"price": m.get("regularMarketPrice"), "time": m.get("regularMarketTime"), "series": series}
+
+def build_quote(sym, name, kind, series, price=None, ts=None, stale=False):
+    last = price if price is not None else series[-1]["c"]
+    def pct(n):
+        if len(series) <= n: return None
+        base = series[-1 - n]["c"]
+        return round((last / base - 1) * 100, 2) if base else None
+    return {"symbol": sym, "name": name, "kind": kind, "price": round(last, 2),
+            "chg_1d": pct(1), "chg_5d": pct(5), "chg_1m": pct(21),
+            "as_of": datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else None,
+            "series": series[-63:], "stale": stale}
+
+def refresh_markets():
+    snap = {q["symbol"]: q for q in json.load(open(os.path.join(DATA, "market_snapshot.json")))["quotes"]}
+    quotes = []
+    for sym, name, kind in MARKETS:
+        try:
+            if OFFLINE: raise RuntimeError("offline mode")
+            q = fetch_quote(sym)
+            quotes.append(build_quote(sym, name, kind, q["series"], q["price"], q["time"]))
+        except Exception as e:
+            if sym in snap:
+                quotes.append(build_quote(sym, name, kind, snap[sym]["series"], stale=True))
+            log_err(f"market {sym}: {e}")
+        time.sleep(0.3)
+    with lock:
+        state["markets"] = {"quotes": quotes, "source": "Yahoo Finance (delayed ~15+ min)", "fetched": now_iso()}
+        state["status"]["market_last"] = now_iso()
+
+# ---------------- persistence & loops ----------------
+def save_cache():
+    with lock:
+        live = {k: v for k, v in state["events"].items() if not v.get("seed")}
+    tmp = CACHE_FILE + ".tmp"
+    json.dump(live, open(tmp, "w"))
+    os.replace(tmp, CACHE_FILE)
+
+def load_cache():
+    try:
+        state["events"].update(json.load(open(CACHE_FILE)))
+    except Exception:
+        pass
+
+def loop(fn, every, name):
+    while True:
+        try:
+            fn()
+        except Exception as e:
+            log_err(f"{name} loop error: {e}")
+        time.sleep(every)
+
+def impact_summary(events):
+    """Net market pressure per region from events in the last 72h (+1 up, -1 down, weighted by confidence)."""
+    w = {"low": 1, "medium": 2, "high": 3}
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=72)
+    out = {}
+    for e in events:
+        if datetime.fromisoformat(e["published"]) < cutoff: continue
+        for r in e["regions"] or ["Global"]:
+            o = out.setdefault(r, {"oil": 0, "defense": 0, "events": 0})
+            o["events"] += 1
+            for k in ("oil", "defense"):
+                s = {"up": 1, "down": -1}.get(e[k]["dir"], 0)
+                o[k] += s * w.get(e[k]["conf"], 1)
+    for o in out.values():  # average per event, so 50 copies of one story don't swamp the scale (-3..+3)
+        o["oil_avg"] = round(o["oil"] / o["events"], 2)
+        o["defense_avg"] = round(o["defense"] / o["events"], 2)
+    return out
+
+# ---------------- HTTP ----------------
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=STATIC, **kw)
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def send_json(self, obj, code=200):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/api/pois":
+            with lock: evs = list(state["events"].values())
+            counts = {}
+            for e in evs:
+                for p in e["poi_ids"]: counts[p] = counts.get(p, 0) + 1
+            return self.send_json([dict(p, event_count=counts.get(p["id"], 0)) for p in POIS])
+        if path == "/api/events":
+            with lock: evs = sorted(state["events"].values(), key=lambda e: e["published"], reverse=True)
+            return self.send_json({"events": evs, "impact": impact_summary(evs)})
+        if path == "/api/markets":
+            with lock: m = state["markets"]
+            return self.send_json(m or {"quotes": [], "source": "loading"})
+        if path == "/api/status":
+            with lock: s = dict(state["status"], event_count=len(state["events"]))
+            return self.send_json(s)
+        return super().do_GET()
+
+    def do_POST(self):
+        if urllib.parse.urlparse(self.path).path == "/api/refresh":
+            threading.Thread(target=lambda: (refresh_news(), refresh_markets()), daemon=True).start()
+            return self.send_json({"ok": True, "message": "refresh started"})
+        self.send_json({"error": "not found"}, 404)
+
+def main():
+    load_seed()
+    load_cache()
+    if not OFFLINE:
+        threading.Thread(target=loop, args=(refresh_news, NEWS_EVERY, "news"), daemon=True).start()
+    threading.Thread(target=loop, args=(refresh_markets, MARKET_EVERY, "markets"), daemon=True).start()
+    print(f"OSINT Tracker running at http://{HOST}:{PORT}  (AI tagging: {'on, ' + LLM_MODEL if LLM_KEY else 'off, keyword fallback'})", flush=True)
+    try:
+        srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    except OSError:
+        raise SystemExit(f"Port {PORT} is busy. Start with another port, e.g.  PORT=8788 ./run.sh")
+    srv.serve_forever()
+
+if __name__ == "__main__":
+    main()
