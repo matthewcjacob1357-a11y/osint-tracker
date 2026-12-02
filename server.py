@@ -10,12 +10,14 @@ sightings. This app does NOT ingest ADS-B / AIS transponder feeds or produce
 coordinates of individual units, and it does not provide visit or photography
 guidance for restricted sites. Educational tool, not investment advice.
 """
-import hashlib, html, json, os, re, threading, time, urllib.parse, urllib.request
+import base64, hashlib, html, json, os, re, threading, time, urllib.parse, urllib.request
 import urllib.error
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+
+import social
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -26,7 +28,20 @@ HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8787"))
 NEWS_EVERY = int(os.environ.get("NEWS_REFRESH_MIN", "15")) * 60
 MARKET_EVERY = int(os.environ.get("MARKET_REFRESH_MIN", "5")) * 60
-MAX_AGE_DAYS = int(os.environ.get("MAX_AGE_DAYS", "10"))
+# Recency: live feeds only keep items newer than this many hours (default 72 h).
+MAX_AGE_HOURS = max(1, int(os.environ.get("MAX_AGE_HOURS", "72")))
+REDDIT_CLIENT_ID = os.environ.get("REDDIT_CLIENT_ID", "").strip()
+REDDIT_CLIENT_SECRET = os.environ.get("REDDIT_CLIENT_SECRET", "").strip()
+REDDIT_ENABLED = os.environ.get("REDDIT_ENABLED", "1") != "0"
+REDDIT_BACKOFF_SEC = int(os.environ.get("REDDIT_BACKOFF_MIN", "60")) * 60
+CONTACT = os.environ.get("CONTACT", "github.com/matthewcjacob1357-a11y/osint-tracker")
+UA_SOCIAL = (f"web:osint-tracker:v1.2 (educational news dashboard, read-only, low volume; "
+             f"by /u/{os.environ.get('REDDIT_USERNAME', 'unknown')}; {CONTACT})")
+CORROBORATE_HOURS = int(os.environ.get("CORROBORATE_HOURS", "12"))
+SOCIAL_MAX_PER_CYCLE = int(os.environ.get("SOCIAL_MAX_PER_CYCLE", "20"))
+LLM_MAX_VISION = int(os.environ.get("LLM_MAX_VISION", "4"))
+VISION_ENABLED = os.environ.get("VISION_CHECK", "1") != "0"
+IMAGE_MEMORY_DAYS = 30
 # Prefer free Gemini tagging when GEMINI_API_KEY is set; otherwise OpenAI-compatible keys.
 _gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
 _openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
@@ -155,7 +170,8 @@ REGION_OF = {p["id"]: p["region"] for p in POIS}
 lock = threading.Lock()
 state = {"events": {}, "markets": None, "status": {"news_last": None, "market_last": None,
          "errors": [], "llm": bool(LLM_KEY), "llm_provider": LLM_PROVIDER,
-         "llm_model": LLM_MODEL if LLM_KEY else None}}
+         "llm_model": LLM_MODEL if LLM_KEY else None,
+         "window_hours": MAX_AGE_HOURS, "sources": {}}, "images": {}, "reddit_backoff_until": 0}
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
@@ -273,6 +289,21 @@ tickers (array of {symbol, name, dir: up|down|neutral, conf: low|medium|high, no
 reasoning (one sentence on why oil prices / named stocks might react).
 Be conservative: use neutral/low when the link to markets is weak. This is not investment advice."""
 
+SOCIAL_PROMPT_EXTRA = """
+Stories marked SOCIAL POST are user content from Reddit, not verified news. For those ALSO include
+authenticity: {verdict: plausible|unverified|suspect, flags: [up to 3 short strings]}.
+plausible = specific, internally consistent, cites or links a source, no red flags.
+suspect = sensational/clickbait wording, impossible or contradictory claims, claims of secret info with no evidence,
+signs of fabricated or AI-written text, hoax patterns. unverified = cannot tell (the default when unsure).
+You cannot browse the web: judge only the text shown and never claim certainty.
+For SOCIAL POSTs, still fill the market fields as if the claim were true (they will be shown only if it is later corroborated)."""
+
+IMG_PROMPT = """You review ONE image attached to a social media post about military or aviation news.
+Return ONLY JSON: {"ai_likelihood": "low|medium|high", "looks_like": "photo|screenshot|render or CGI|video game|illustration|map|other", "observations": [up to 3 short strings]}.
+Look for AI-generation artifacts (warped text or insignia, impossible geometry, melted or duplicated details, inconsistent shadows),
+and for game/simulator footage or CGI renders that might be passed off as real. Use "low" only if you see no clear artifacts.
+You cannot verify that an image is genuine or recent. Never identify people."""
+
 class LLMRateLimitError(Exception):
     pass
 
@@ -315,6 +346,13 @@ def _norm_tickers(raw):
             "note": str(rec.get("note", ""))[:240],
         })
     return out
+
+def _norm_authenticity(a):
+    if not isinstance(a, dict):
+        return None
+    v = a.get("verdict") if a.get("verdict") in ("plausible", "unverified", "suspect") else "unverified"
+    flags = [str(f)[:120] for f in (a.get("flags") or []) if f][:3] if isinstance(a.get("flags"), list) else []
+    return {"verdict": v, "flags": flags}
 
 def _tag_from_out(out, fallback_title=""):
     sighting = out.get("sighting_class")
@@ -366,9 +404,16 @@ def llm_tag_batch(stories):
     """Tag several stories in one request to stay within free-tier RPM limits."""
     blocks = []
     for i, s in enumerate(stories, 1):
-        blocks.append(f"{i}. id={s['id']}\nSource: {s['source']}\nHeadline: {s['title']}\nSnippet: {(s.get('desc') or '')[:800]}")
+        if s.get("social"):
+            so = s["social"]
+            blocks.append(f"{i}. id={s['id']}\nSOCIAL POST on Reddit r/{so.get('subreddit')} (unverified user content; "
+                          f"score {so['engagement'].get('score')}, link: {so.get('link') or 'none'}, has image: {bool(so.get('images'))})\n"
+                          f"Text: {so['text'][:800]}")
+        else:
+            blocks.append(f"{i}. id={s['id']}\nSource: {s['source']}\nHeadline: {s['title']}\nSnippet: {(s.get('desc') or '')[:800]}")
     system = (LLM_PROMPT % ", ".join(sorted(POI_IDS))
-              + '\nWhen given multiple stories, return {"items":[...]} with one object per story, each including the provided id.')
+              + '\nWhen given multiple stories, return {"items":[...]} with one object per story, each including the provided id.'
+              + SOCIAL_PROMPT_EXTRA)
     user = 'Tag these stories. Return ONLY JSON of the form {"items":[...]} with one object per story, including its id.\n\n' + "\n\n".join(blocks)
     out = llm_chat([{"role": "system", "content": system},
                     {"role": "user", "content": user}], timeout=90)
@@ -383,6 +428,8 @@ def llm_tag_batch(stories):
         if not tid:
             continue
         by_id[tid] = _tag_from_out(obj, next((s["title"] for s in stories if s["id"] == tid), ""))
+        if any(s["id"] == tid and s.get("social") for s in stories):
+            by_id[tid]["ai_text"] = _norm_authenticity(obj.get("authenticity"))
     return by_id
 
 def _store_event(it, tag):
@@ -392,8 +439,116 @@ def _store_event(it, tag):
     ev.setdefault("category", "aircraft" if ev.get("sighting_class") else "posture")
     ev.setdefault("sighting_class", None)
     ev.setdefault("tickers", [])
+    if it.get("social"):
+        ev["social"] = it["social"]
+        ev["source_class"] = "Social / unverified"
+        ev["raw_impact"] = {"oil": ev["oil"], "defense": ev["defense"], "tickers": ev["tickers"], "reasoning": ev.get("reasoning", "")}
+        ev["ai_text"] = tag.get("ai_text")
+        ev["image_check"] = register_images(ev)
+        apply_gate(ev)  # neutral until verified
     with lock:
         state["events"][it["id"]] = ev
+
+def apply_gate(ev):
+    """Social posts only move market-impact tags when verification says 'Likely credible'."""
+    raw = ev.get("raw_impact")
+    if raw is None:
+        return
+    label = (ev.get("verification") or {}).get("label")
+    if label == "likely_credible":
+        ev["oil"], ev["defense"], ev["tickers"] = raw["oil"], raw["defense"], raw["tickers"]
+        ev["reasoning"], ev["market_counted"] = raw.get("reasoning", ""), True
+    else:
+        neutral = {"dir": "neutral", "conf": "low"}
+        ev["oil"], ev["defense"], ev["tickers"] = dict(neutral), dict(neutral), []
+        shown = social.LABEL_TEXT.get(label, "Unverified")
+        ev["reasoning"] = (f"Not counted toward market impact: this social post is currently '{shown}'. "
+                           f"If it were confirmed: {raw.get('reasoning') or 'no clear market link.'}")
+        ev["market_counted"] = False
+
+def _img_key(url):
+    p = urllib.parse.urlparse(url)
+    if p.netloc.endswith("redd.it"):
+        return "r:" + os.path.splitext(os.path.basename(p.path))[0]
+    return "u:" + hashlib.sha1((p.netloc + p.path).encode()).hexdigest()[:16]
+
+def _note_image(key, ev, evidence=None):
+    """Remember an image; return a 'recycled' record if a different account used it earlier."""
+    soc = ev["social"]
+    pub = social.parse_iso(ev["published"])
+    with lock:
+        seen = state["images"].get(key)
+        if seen is None:
+            state["images"][key] = {"first": ev["published"], "event": ev["id"], "author": soc.get("handle")}
+            return None
+    if seen["event"] == ev["id"] or seen.get("author") == soc.get("handle"):
+        return None
+    first = social.parse_iso(seen["first"])
+    if not (pub and first) or first >= pub:
+        return None
+    hrs = (pub - first).total_seconds() / 3600
+    return {"days": int(hrs // 24), "hours": int(hrs), "author": seen.get("author"), "event": seen["event"]}
+
+def register_images(ev):
+    best = None
+    for u in ev["social"].get("images", []):
+        r = _note_image(_img_key(u), ev)
+        if r and (best is None or r["hours"] > best["hours"]):
+            best = r
+    return {"checked": False, "recycled": best} if best else None
+
+def fetch_image(url, max_bytes=4_000_000):
+    req = urllib.request.Request(url, headers={"User-Agent": UA_SOCIAL, "Accept": "image/*"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        mime = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if mime not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
+            raise RuntimeError(f"unsupported content type {mime or 'unknown'}")
+        data = r.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise RuntimeError("image too large")
+    return mime, data
+
+def vision_check(ev):
+    """Gemini vision look at the first attached image + exact-bytes reuse check. Heuristic only."""
+    url = ev["social"]["images"][0]
+    prev = ev.get("image_check") or {}
+    res = {"checked": False, "recycled": prev.get("recycled")}
+    try:
+        mime, data = fetch_image(url)
+    except Exception as e:
+        res["error"] = "image not fetched: " + _redact(str(e))[:120]
+        return res
+    rec = _note_image("h:" + hashlib.sha1(data).hexdigest()[:20], ev)
+    if rec and (res["recycled"] is None or rec["hours"] > res["recycled"]["hours"]):
+        res["recycled"] = rec
+    try:
+        out = llm_chat([{"role": "user", "content": [
+            {"type": "text", "text": IMG_PROMPT},
+            {"type": "image_url", "image_url": {"url": f"data:{mime};base64," + base64.b64encode(data).decode()}}]}], timeout=60)
+        lk = out.get("ai_likelihood") if out.get("ai_likelihood") in ("low", "medium", "high") else None
+        if lk:
+            res.update(checked=True, ai_likelihood=lk, looks_like=str(out.get("looks_like", ""))[:30],
+                       observations=[str(o)[:140] for o in (out.get("observations") or [])][:3])
+    except LLMRateLimitError:
+        raise
+    except Exception as e:
+        res["error"] = "vision check failed: " + _redact(str(e))[:120]
+    return res
+
+def reassess_social():
+    """Recompute corroboration + authenticity for every social event, then re-gate market impact."""
+    with lock:
+        evs = list(state["events"].values())
+    mainstream = [e for e in evs if not e.get("social")]
+    for e in evs:
+        if not e.get("social"):
+            continue
+        v = social.score_authenticity(e, social.corroborate(e, mainstream, CORROBORATE_HOURS))
+        ne = dict(e, verification=v)
+        apply_gate(ne)
+        with lock:
+            if e["id"] in state["events"]:
+                state["events"][e["id"]] = ne
 
 # ---------------- news ingestion ----------------
 def parse_rss(raw, default_source):
@@ -436,23 +591,119 @@ def fetch_gdelt(query=None):
 def norm_key(title):
     return hashlib.sha1(re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()[:90].encode()).hexdigest()[:16]
 
+def window_cutoff():
+    return datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
+
+def collect_reddit():
+    """Return (items, status). Anonymous mode backs off for an hour after a block."""
+    if not REDDIT_ENABLED:
+        st = {"enabled": False, "ok": False, "count": 0, "note": "Disabled (REDDIT_ENABLED=0)."}
+    elif not (REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET) and time.time() < state["reddit_backoff_until"]:
+        with lock:
+            prev = dict(state["status"]["sources"].get("reddit") or {})
+        prev["note"] = (prev.get("note") or "") + " (backing off; next anonymous attempt in <= %d min)" % (REDDIT_BACKOFF_SEC // 60)
+        return [], prev
+    else:
+        items, st = social.fetch_reddit(REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, UA_SOCIAL, MAX_AGE_HOURS)
+        st["last"] = now_iso()
+        if st.get("blocked") and st.get("mode") == "anonymous":
+            state["reddit_backoff_until"] = time.time() + REDDIT_BACKOFF_SEC
+        with lock:
+            state["status"]["sources"]["reddit"] = st
+        if not st["ok"]:
+            log_err("Reddit: " + st["note"][:200])
+        return items, st
+    with lock:
+        state["status"]["sources"]["reddit"] = st
+    return [], st
+
+def _tag_pending(pending, llm):
+    """Tag pending stories (batched, throttled); llm = {'left': n, 'on': bool}. Returns number stored."""
+    added, i = 0, 0
+    def kw(s):
+        tag = keyword_tag(s["title"], s.get("desc") or s.get("summary") or ""); tag["poi_ids"] = s["pois"]
+        return tag
+    while i < len(pending):
+        if llm["on"] and llm["left"] > 0:
+            batch = pending[i:i + min(LLM_BATCH_SIZE, llm["left"])]
+            try:
+                tagged = llm_tag_batch(batch)
+                for s in batch:
+                    tag = tagged.get(s["id"])
+                    if tag is None:
+                        tag = kw(s)
+                    elif not tag["poi_ids"]:
+                        tag["poi_ids"] = s["pois"]
+                    _store_event(s, tag)
+                    added += 1
+                llm["left"] -= len(batch)
+            except LLMRateLimitError as e:
+                log_err(f"LLM rate-limited, remaining stories use keywords: {e}")
+                llm["on"] = False
+                for s in batch:
+                    _store_event(s, kw(s)); added += 1
+            except Exception as e:
+                log_err(f"LLM tagging failed, using keywords: {_redact(str(e))[:160]}")
+                for s in batch:
+                    _store_event(s, kw(s)); added += 1
+            i += len(batch)
+            if llm["on"] and llm["left"] > 0 and i < len(pending):
+                time.sleep(LLM_THROTTLE_SEC)
+            continue
+        _store_event(pending[i], kw(pending[i]))
+        added += 1
+        i += 1
+    return added
+
+def _vision_pass(llm):
+    """Check attached images on the freshest unchecked social posts (small budget, shares the throttle)."""
+    if not (LLM_KEY and VISION_ENABLED and llm["on"]) or LLM_MAX_VISION <= 0:
+        return 0
+    with lock:
+        cands = [e for e in state["events"].values()
+                 if e.get("social") and e["social"].get("images") and not (e.get("image_check") or {}).get("checked")
+                 and not (e.get("image_check") or {}).get("error")]
+    cands = sorted(cands, key=lambda e: e["published"], reverse=True)[:LLM_MAX_VISION]
+    done = 0
+    for e in cands:
+        time.sleep(LLM_THROTTLE_SEC)
+        try:
+            res = vision_check(e)
+        except LLMRateLimitError as ex:
+            log_err(f"LLM rate-limited during image checks: {ex}")
+            llm["on"] = False
+            break
+        ne = dict(e, image_check=res)
+        with lock:
+            if e["id"] in state["events"]:
+                state["events"][e["id"]] = ne
+        done += 1
+    return done
+
 def refresh_news():
-    raw_items = []
+    raw_items, feeds_ok, feeds_fail = [], 0, 0
     for name, url in FEEDS:
         try:
             raw_items += parse_rss(http_get(url), name)
+            feeds_ok += 1
         except Exception as e:
+            feeds_fail += 1
             log_err(f"feed {name} failed: {e}")
         time.sleep(0.5)
+    for q in (GDELT_QUERY, AIRCRAFT_GDELT_QUERY):
+        try:
+            raw_items += fetch_gdelt(q)
+            feeds_ok += 1
+        except Exception as e:
+            feeds_fail += 1
+            log_err(f"GDELT: {e}")
+    social_items = []
     try:
-        raw_items += fetch_gdelt(GDELT_QUERY)
+        social_items, _ = collect_reddit()
     except Exception as e:
-        log_err(f"GDELT: {e}")
-    try:
-        raw_items += fetch_gdelt(AIRCRAFT_GDELT_QUERY)
-    except Exception as e:
-        log_err(f"GDELT aircraft: {e}")
-    cutoff = datetime.now(timezone.utc) - timedelta(days=MAX_AGE_DAYS)
+        log_err(f"Reddit ingest error: {_redact(str(e))[:160]}")
+    cutoff = window_cutoff()
+
     pending, seen = [], set()
     for it in raw_items:
         if not it["title"] or not it["url"]: continue
@@ -469,61 +720,43 @@ def refresh_news():
         pending.append({"id": key, "title": it["title"], "url": it["url"], "source": it["source"],
                         "published": it["published"], "desc": it["desc"], "pois": pois})
 
-    added = 0
-    llm_left = LLM_MAX_PER_CYCLE if LLM_KEY else 0
-    use_llm = bool(LLM_KEY)
-    i = 0
-    while i < len(pending):
-        if use_llm and llm_left > 0:
-            batch = pending[i:i + min(LLM_BATCH_SIZE, llm_left)]
-            try:
-                tagged = llm_tag_batch(batch)
-                for s in batch:
-                    tag = tagged.get(s["id"])
-                    if tag is None:
-                        tag = keyword_tag(s["title"], s["desc"]); tag["poi_ids"] = s["pois"]
-                    elif not tag["poi_ids"]:
-                        tag["poi_ids"] = s["pois"]
-                    _store_event(s, tag)
-                    added += 1
-                llm_left -= len(batch)
-                i += len(batch)
-                if use_llm and llm_left > 0 and i < len(pending):
-                    time.sleep(LLM_THROTTLE_SEC)
-                continue
-            except LLMRateLimitError as e:
-                log_err(f"LLM rate-limited, remaining stories use keywords: {e}")
-                use_llm = False
-                for s in batch:
-                    tag = keyword_tag(s["title"], s["desc"]); tag["poi_ids"] = s["pois"]
-                    _store_event(s, tag)
-                    added += 1
-                i += len(batch)
-                continue
-            except Exception as e:
-                log_err(f"LLM tagging failed, using keywords: {e}")
-                for s in batch:
-                    tag = keyword_tag(s["title"], s["desc"]); tag["poi_ids"] = s["pois"]
-                    _store_event(s, tag)
-                    added += 1
-                i += len(batch)
-                if use_llm and llm_left > 0 and i < len(pending):
-                    time.sleep(LLM_THROTTLE_SEC)
-                continue
-        s = pending[i]
-        tag = keyword_tag(s["title"], s["desc"]); tag["poi_ids"] = s["pois"]
-        _store_event(s, tag)
-        added += 1
-        i += 1
+    soc_pending = []
+    for it in sorted(social_items, key=lambda x: x["published"], reverse=True):
+        if datetime.fromisoformat(it["published"]) < cutoff: continue
+        text = f"{it['title']}. {it['summary']}"
+        if not MILITARY_TERMS.search(text) and not AIRCRAFT_TERMS.search(text) and not re.search(OIL_UP, text, re.I): continue
+        pois = match_pois(text)
+        if not pois: continue
+        key = "r" + hashlib.sha1(it["url"].encode()).hexdigest()[:15]
+        if key in seen: continue
+        seen.add(key)
+        with lock:
+            if key in state["events"]: continue
+        soc_pending.append({"id": key, "title": it["title"], "url": it["url"], "source": it["source"],
+                            "published": it["published"], "desc": it["summary"], "pois": pois, "social": it["social"]})
+    soc_pending = soc_pending[:SOCIAL_MAX_PER_CYCLE]
+
+    llm = {"left": LLM_MAX_PER_CYCLE if LLM_KEY else 0, "on": bool(LLM_KEY)}
+    # social posts first: they are the ones that need the authenticity text review
+    added = _tag_pending(soc_pending + pending, llm)
+    # corroboration needs all news stored first, then the image pass, then final scoring
+    reassess_social()
+    imgs = _vision_pass(llm)
+    if imgs:
+        reassess_social()
     with lock:
-        # prune old live events
+        # prune live events that fell out of the recency window (curated seeds are never deleted; the UI archives them)
         for k in [k for k, v in state["events"].items()
                   if not v.get("seed") and datetime.fromisoformat(v["published"]) < cutoff]:
             del state["events"][k]
+        img_cut = datetime.now(timezone.utc) - timedelta(days=IMAGE_MEMORY_DAYS)
+        for k in [k for k, v in state["images"].items() if social.parse_iso(v["first"]) < img_cut]:
+            del state["images"][k]
         state["status"]["news_last"] = now_iso()
         state["status"]["news_added_last"] = added
+        state["status"]["sources"]["news_feeds"] = {"ok": feeds_ok, "failed": feeds_fail}
     save_cache()
-    print(f"[news] {len(raw_items)} raw items, {added} new events", flush=True)
+    print(f"[news] {len(raw_items)} news + {len(social_items)} social raw items, {added} new events, {imgs} image checks", flush=True)
 
 def load_seed():
     for s in json.load(open(os.path.join(DATA, "seed_events.json"))):
@@ -577,15 +810,28 @@ def refresh_markets():
 def save_cache():
     with lock:
         live = {k: v for k, v in state["events"].items() if not v.get("seed")}
+        images = dict(state["images"])
     tmp = CACHE_FILE + ".tmp"
-    json.dump(live, open(tmp, "w"))
+    json.dump({"events": live, "images": images}, open(tmp, "w"))
     os.replace(tmp, CACHE_FILE)
 
 def load_cache():
     try:
-        state["events"].update(json.load(open(CACHE_FILE)))
+        data = json.load(open(CACHE_FILE))
     except Exception:
-        pass
+        return
+    if "events" in data and isinstance(data["events"], dict) and "images" in data:
+        evs, imgs = data["events"], data["images"]
+    else:  # legacy flat format
+        evs, imgs = data, {}
+    cutoff = window_cutoff()
+    for k, v in evs.items():  # recency: never resurrect stale live items
+        try:
+            if datetime.fromisoformat(v["published"]) >= cutoff:
+                state["events"][k] = v
+        except Exception:
+            pass
+    state["images"].update(imgs)
 
 def loop(fn, every, name):
     while True:
@@ -596,9 +842,10 @@ def loop(fn, every, name):
         time.sleep(every)
 
 def impact_summary(events):
-    """Net market pressure per region from events in the last 72h (+1 up, -1 down, weighted by confidence)."""
+    """Net market pressure per region from events inside the recency window (+1 up, -1 down, weighted by confidence).
+    Social posts are already neutral here unless verification marked them 'Likely credible'."""
     w = {"low": 1, "medium": 2, "high": 3}
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=72)
+    cutoff = window_cutoff()
     out = {}
     for e in events:
         if datetime.fromisoformat(e["published"]) < cutoff: continue
@@ -631,21 +878,36 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        path = urllib.parse.urlparse(self.path).path
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        archive = urllib.parse.parse_qs(parsed.query).get("archive", ["0"])[0] == "1"
+        cutoff_iso = window_cutoff().isoformat()
         if path == "/api/pois":
-            with lock: evs = list(state["events"].values())
+            with lock: evs = [e for e in state["events"].values() if archive or e["published"] >= cutoff_iso]
             counts = {}
             for e in evs:
                 for p in e["poi_ids"]: counts[p] = counts.get(p, 0) + 1
             return self.send_json([dict(p, event_count=counts.get(p["id"], 0)) for p in POIS])
         if path == "/api/events":
-            with lock: evs = sorted(state["events"].values(), key=lambda e: e["published"], reverse=True)
-            return self.send_json({"events": evs, "impact": impact_summary(evs)})
+            with lock: allv = sorted(state["events"].values(), key=lambda e: e["published"], reverse=True)
+            fresh = [e for e in allv if e["published"] >= cutoff_iso]
+            shown = [dict(e, archive=e["published"] < cutoff_iso) for e in (allv if archive else fresh)]
+            return self.send_json({"events": shown, "impact": impact_summary(fresh), "window_hours": MAX_AGE_HOURS,
+                                   "archived_count": len(allv) - len(fresh), "server_time": now_iso()})
         if path == "/api/markets":
             with lock: m = state["markets"]
             return self.send_json(m or {"quotes": [], "source": "loading"})
         if path == "/api/status":
-            with lock: s = dict(state["status"], event_count=len(state["events"]))
+            with lock:
+                evs = list(state["events"].values())
+                s = dict(state["status"], sources=dict(state["status"]["sources"]))
+            fresh = [e for e in evs if e["published"] >= cutoff_iso]
+            soc_ev = [e for e in fresh if e.get("social")]
+            s.update(event_count=len(fresh), archived_count=len(evs) - len(fresh), social_count=len(soc_ev),
+                     social_by_label={l: sum(1 for e in soc_ev if (e.get("verification") or {}).get("label") == l)
+                                      for l in ("likely_credible", "unverified", "likely_fake")},
+                     authenticity={"text_review": bool(LLM_KEY), "image_review": bool(LLM_KEY and VISION_ENABLED),
+                                   "heuristic_only": True})
             return self.send_json(s)
         return super().do_GET()
 
@@ -662,6 +924,7 @@ def main():
         threading.Thread(target=loop, args=(refresh_news, NEWS_EVERY, "news"), daemon=True).start()
     threading.Thread(target=loop, args=(refresh_markets, MARKET_EVERY, "markets"), daemon=True).start()
     ai = f"on, {LLM_PROVIDER} / {LLM_MODEL}" if LLM_KEY else "off, keyword fallback"
+    print(f"Recency window: {MAX_AGE_HOURS} h; Reddit: " + ("OAuth" if REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET else "anonymous attempt") if REDDIT_ENABLED else "Reddit off", flush=True)
     print(f"OSINT Tracker running at http://{HOST}:{PORT}  (AI tagging: {ai})", flush=True)
     try:
         srv = ThreadingHTTPServer((HOST, PORT), Handler)

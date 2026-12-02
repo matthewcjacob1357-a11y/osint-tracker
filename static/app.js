@@ -4,6 +4,14 @@ const COLORS = { base: "#58a6ff", chokepoint: "#f0b429", region: "#bc8cff", airc
 const ARROW = { up: "↑", down: "↓", neutral: "→" };
 const CONFW = { low: 1, medium: 2, high: 3 };
 let POIS = [], EVENTS = [], IMPACT = {}, MARKETS = null, selected = null;
+let ARCHIVE = false, SHOW_SOCIAL = true, STATUS = {}, WINDOW_H = 72, ARCHIVED_N = 0;
+const AUTH = { likely_credible: ["ok", "Likely credible"], unverified: ["unv", "Unverified"], likely_fake: ["bad", "Likely fake or recycled"] };
+function timeAgo(iso) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 1) return "just now"; if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60); if (h < 48) return `${h}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+}
 const layers = { base: L.layerGroup(), chokepoint: L.layerGroup(), region: L.layerGroup(), aircraft: L.layerGroup() };
 const markerById = {};
 
@@ -18,7 +26,8 @@ const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZ
 L.control.layers({ "Dark (Esri)": dark, "Street (OpenStreetMap)": osm }, null, { position: "bottomleft" }).addTo(map);
 Object.values(layers).forEach((l) => l.addTo(map));
 
-function eventsFor(id) { return EVENTS.filter((e) => e.poi_ids.includes(id)); }
+const visibleEvents = () => EVENTS.filter((e) => SHOW_SOCIAL || !e.social);
+function eventsFor(id) { return visibleEvents().filter((e) => e.poi_ids.includes(id)); }
 function recentCount(id) { return eventsFor(id).length; }
 
 function drawPois() {
@@ -63,14 +72,29 @@ function tagHtml(e) {
   const tick = (e.tickers || []).map((tk) => `<span class="tag ${tk.dir}" title="${esc(tk.note || tk.name)}">${esc(tk.symbol)} ${ARROW[tk.dir] || "→"}</span>`).join("");
   return `<div class="tags">${t("oil", "Oil")}${t("defense", "Defense")}<span class="tag">${esc(e.asset_type)}</span>${cls}${e.regions.map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</div>${tick ? `<div class="tickers">${tick}</div>` : ""}`;
 }
+function authHtml(e) {
+  if (!e.social) return "";
+  const v = e.verification || { label: "unverified", reasons: [], checks: {} };
+  const imgs = (e.social.images || []).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">attached image (unverified)</a> · <a href="https://lens.google.com/uploadbyurl?url=${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">reverse-image search</a>`).join("<br>");
+  const ic = e.image_check || {};
+  const imgLine = ic.checked ? `<li>Image model view: AI-artifact likelihood <b>${esc(ic.ai_likelihood)}</b>${ic.looks_like ? `, looks like ${esc(ic.looks_like)}` : ""}.</li>` : ic.error ? `<li>${esc(ic.error)}.</li>` : "";
+  return `<details class="auth ${(AUTH[v.label] || AUTH.unverified)[0]}"><summary>Authenticity check · ${esc((AUTH[v.label] || AUTH.unverified)[1])}${v.score != null ? ` (score ${v.score})` : ""}</summary>
+    <ul>${(v.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("")}${imgLine}</ul>
+    ${imgs ? `<div class="imgs">${imgs}</div>` : ""}
+    <p class="muted">${e.market_counted ? "Counted toward market impact because it is Likely credible." : "Not counted toward market impact unless it becomes Likely credible."}
+    This is a heuristic check, <b>not proof</b>: it cannot detect every fake or confirm that any post is real. Open the source and compare outlets.</p></details>`;
+}
 function eventHtml(e, showPlaces = true) {
   const places = showPlaces ? e.poi_ids.map((id) => { const p = POIS.find((x) => x.id === id); return p ? `<span class="poi-link" data-poi="${id}">${esc(p.name.split(" (")[0])}</span>` : ""; }).join(", ") : "";
-  return `<div class="ev">
-    <h4><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.title)}</a></h4>
-    <div class="meta"><span>${esc(e.date)}</span><span>· ${esc(e.source)}</span>${places ? `<span>· ${places}</span>` : ""}</div>
+  const when = e.seed ? `<span title="Curated background story">${esc(e.date)} · curated</span>` : `<span title="${esc(new Date(e.published).toLocaleString())}">${timeAgo(e.published)}</span>`;
+  const soc = e.social ? `<span class="tag social" title="User-generated post, not verified reporting">Social / unverified</span>${e.verification ? `<span class="tag auth-${(AUTH[e.verification.label] || AUTH.unverified)[0]}">${esc((AUTH[e.verification.label] || AUTH.unverified)[1])}</span>` : ""}` : "";
+  return `<div class="ev${e.social ? " is-social" : ""}${e.archive ? " archived" : ""}">
+    <h4><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a></h4>
+    <div class="meta">${when}<span>· ${esc(e.source)}</span>${places ? `<span>· ${places}</span>` : ""}${e.archive ? `<span class="tag">archive</span>` : ""}${soc}</div>
     ${e.summary && e.summary !== e.title ? `<p>${esc(e.summary)}</p>` : ""}
     ${tagHtml(e)}
     <p class="why">Why: ${esc(e.reasoning)} <i>(${esc(e.tagger || "")})</i></p>
+    ${authHtml(e)}
   </div>`;
 }
 
@@ -104,13 +128,17 @@ function renderPlaceHint() {
 }
 
 function renderFeed() {
+  const src = $("#fSrc").value, au = $("#fAuth").value;
   const q = $("#q").value.toLowerCase(), r = $("#fRegion").value, a = $("#fAsset").value, imp = $("#fImpact").value, sort = $("#fSort").value, seed = $("#fSeed").checked;
   const cat = $("#fCat") ? $("#fCat").value : "", cls = $("#fClass") ? $("#fClass").value : "";
-  let list = EVENTS.filter((e) => (seed || !e.seed) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls));
+  let list = visibleEvents().filter((e) => (seed || !e.seed) && (!src || (src === "social" ? !!e.social : !e.social)) && (!au || (e.social && (e.verification || {}).label === au)) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls));
   if (imp) { const [k, d] = imp.split(":"); list = list.filter((e) => e[k].dir === d); }
   const strength = (e) => Math.max(e.oil.dir !== "neutral" ? CONFW[e.oil.conf] : 0, e.defense.dir !== "neutral" ? CONFW[e.defense.conf] : 0);
   list.sort((x, y) => sort === "old" ? x.published.localeCompare(y.published) : sort === "conf" ? strength(y) - strength(x) || y.published.localeCompare(x.published) : y.published.localeCompare(x.published));
-  $("#feed").innerHTML = list.length ? `<div class="muted" style="margin-bottom:6px">${list.length} events</div>` + list.map((e) => eventHtml(e)).join("") : `<div class="empty">No events match these filters.</div>`;
+  const rd = (STATUS.sources || {}).reddit;
+  const rdNote = rd && (!rd.enabled || !rd.ok) ? `<div class="banner">Reddit: ${esc(rd.note || "not available")}</div>` : "";
+  const arch = !ARCHIVE && ARCHIVED_N ? ` · ${ARCHIVED_N} older background stor${ARCHIVED_N === 1 ? "y" : "ies"} hidden (tick “Show archive” to see them)` : "";
+  $("#feed").innerHTML = rdNote + (list.length ? `<div class="muted" style="margin-bottom:6px">${list.length} events · newest first · only the last ${WINDOW_H}h${arch}</div>` + list.map((e) => eventHtml(e)).join("") : `<div class="empty">No events match these filters in the last ${WINDOW_H}h${arch}.</div>`);
   const regs = Object.entries(IMPACT);
   const sg = (x) => `<span class="${x > 0.2 ? "pos" : x < -0.2 ? "neg" : ""}">${x > 0 ? "+" : ""}${x.toFixed(1)}</span>`;
   $("#impact").innerHTML = regs.length ? regs.map(([reg, v]) => `<div class="imp" title="Average impact tag per story in the last 72h, -3 (strong down) to +3 (strong up)"><b>${esc(reg)} · 72h</b>Oil ${sg(v.oil_avg)} · Def ${sg(v.defense_avg)} <span class="muted">(${v.events})</span></div>`).join("") : "";
@@ -154,11 +182,13 @@ function showTab(name) {
 
 // ---------- data ----------
 async function loadAll() {
-  const [pois, ev, mk, st] = await Promise.all(["/api/pois", "/api/events", "/api/markets", "/api/status"].map((u) => fetch(u).then((r) => r.json())));
-  POIS = pois; EVENTS = ev.events; IMPACT = ev.impact; MARKETS = mk;
+  const qs = ARCHIVE ? "?archive=1" : "";
+  const [pois, ev, mk, st] = await Promise.all([`/api/pois${qs}`, `/api/events${qs}`, "/api/markets", "/api/status"].map((u) => fetch(u).then((r) => r.json())));
+  POIS = pois; EVENTS = ev.events; IMPACT = ev.impact; MARKETS = mk; STATUS = st; WINDOW_H = ev.window_hours || 72; ARCHIVED_N = ev.archived_count || 0;
   drawPois(); fillFilters(); renderFeed(); renderMarkets(); renderPlaceHint();
   const t = st.news_last ? new Date(st.news_last).toLocaleTimeString() : "pending";
-  $("#status").textContent = `${st.event_count} events · news ${t} · AI tagging ${st.llm ? "on" : "off (keywords)"}`;
+  const rd = (st.sources || {}).reddit;
+  $("#status").textContent = `${st.event_count} events (last ${WINDOW_H}h) · ${st.social_count || 0} Reddit · news ${t} · Reddit ${rd ? (rd.ok ? "on" : rd.enabled ? "blocked" : "off") : "…"} · AI ${st.llm ? "on" : "off"}`;
 }
 
 document.addEventListener("click", (e) => {
@@ -167,13 +197,18 @@ document.addEventListener("click", (e) => {
   const tab = e.target.closest("[data-tab]"); if (tab) return showTab(tab.dataset.tab);
 });
 document.querySelectorAll("[data-layer]").forEach((cb) => cb.addEventListener("change", () => cb.checked ? layers[cb.dataset.layer].addTo(map) : map.removeLayer(layers[cb.dataset.layer])));
-["#q", "#fRegion", "#fAsset", "#fImpact", "#fSort", "#fSeed", "#fCat", "#fClass"].forEach((s) => { const el = $(s); if (el) el.addEventListener("input", renderFeed); });
+["#q", "#fRegion", "#fAsset", "#fImpact", "#fSort", "#fSeed", "#fCat", "#fClass", "#fSrc", "#fAuth"].forEach((s) => { const el = $(s); if (el) el.addEventListener("input", renderFeed); });
+$("#fArchive").addEventListener("change", (e) => { ARCHIVE = e.target.checked; loadAll(); });
+$("#showSocial").addEventListener("change", (e) => { SHOW_SOCIAL = e.target.checked; drawPois(); renderFeed(); renderPlaceHint(); });
 $("#refreshBtn").addEventListener("click", async () => { $("#refreshBtn").disabled = true; await fetch("/api/refresh", { method: "POST" }); setTimeout(() => { loadAll(); $("#refreshBtn").disabled = false; }, 15000); });
 
-// deep links: #poi=hormuz or #tab=markets
+// deep links: #poi=hormuz, #tab=markets, #tab=feed&src=social&open=1
 loadAll().then(() => {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get("poi")) selectPoi(h.get("poi"), true, true);
+  if (h.get("src")) { $("#fSrc").value = h.get("src"); renderFeed(); }
+  if (h.get("auth")) { $("#fAuth").value = h.get("auth"); renderFeed(); }
+  if (h.get("open")) document.querySelectorAll("details.auth").forEach((d) => (d.open = true));
   if (h.get("tab")) showTab(h.get("tab"));
 });
 setInterval(loadAll, 60000);

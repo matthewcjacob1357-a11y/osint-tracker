@@ -27,6 +27,7 @@
         <label><input type="checkbox" data-layer="chokepoint" checked><i class="dot chokepoint"></i>Chokepoints</label>
         <label><input type="checkbox" data-layer="region" checked><i class="dot region"></i>Reported deployment areas</label>
         <label><input type="checkbox" data-layer="aircraft" checked><i class="dot aircraft"></i>Aircraft sightings</label>
+        <label title="Count Reddit posts in the map markers and feed"><input type="checkbox" id="showSocial" checked><i class="dot social"></i>Reddit posts (unverified)</label>
       </div>
     </div>
   </section>
@@ -56,8 +57,11 @@
           <option value="experimental">Experimental</option>
           <option value="unidentified">Unidentified</option>
         </select>
+        <select id="fSrc"><option value="">News + Reddit</option><option value="news">News only</option><option value="social">Reddit only</option></select>
+        <select id="fAuth"><option value="">Any authenticity</option><option value="likely_credible">Likely credible</option><option value="unverified">Unverified</option><option value="likely_fake">Likely fake or recycled</option></select>
         <select id="fSort"><option value="new">Newest first</option><option value="conf">Strongest impact first</option><option value="old">Oldest first</option></select>
-        <label class="chk"><input type="checkbox" id="fSeed" checked> include curated seed events</label>
+        <label class="chk"><input type="checkbox" id="fSeed" checked> include curated stories</label>
+        <label class="chk"><input type="checkbox" id="fArchive"> Show archive (older than the recency window)</label>
       </div>
       <div id="impact"></div>
       <div id="feed"></div>
@@ -68,6 +72,11 @@
       <p>A personal, educational dashboard that collects <b>public news reporting</b> about US military deployments, defense deals, and published prototype, experimental or unidentified aircraft sightings. It pins each story to a <b>region, chokepoint, publicly known base or public test-area</b>, and estimates how it could move oil prices and US defense or aerospace stocks.</p>
       <h3>Sources</h3>
       <p>RSS from USNI News, the US Department of War (DoD), Defense News, Breaking Defense, The War Zone, The Aviationist, Air &amp; Space Forces Magazine and Aviation Week; Google News searches (which surface Reuters, AP, CNBC and others); and the GDELT DOC 2.0 API. Prices come from Yahoo Finance and are delayed at least 15 minutes. Curated seed events, including aircraft-sighting stories, were researched on Dec 2, 2026 and link to their sources.</p>
+      <h3>Recency</h3>
+      <p>Only the <b>most recent news</b> is shown: live items older than the recency window (default 72 hours, <code>MAX_AGE_HOURS</code>) are dropped, times are shown as “3h ago”, and the feed is sorted newest first. Older curated background stories are kept in an <b>archive</b> that is hidden until you tick “Show archive”.</p>
+      <h3>Reddit posts &amp; the authenticity check</h3>
+      <p>New posts from r/CredibleDefense, r/LessCredibleDefence, r/geopolitics, r/aviation, r/UAP, r/OSINT, r/navy, r/airforce and (keyword-filtered) r/worldnews are labelled <b>Social / unverified</b>. Each gets a badge: <b>Likely credible</b>, <b>Unverified</b> or <b>Likely fake or recycled</b>, with the reasons listed under “Authenticity check”. Signals: whether mainstream outlets in this app's feeds reported the same story within 12 hours, whether the post links to an established outlet, the subreddit's sourcing standards, account age (when Reddit's API provides it), an AI text review (sensational or fabricated-sounding text), and for attached images an AI-artifact review plus a check for the same image file seen earlier. Reddit posts only move the market-impact tags once they are <b>Likely credible</b>; otherwise they count as neutral. “Likely fake or recycled” is only used on hard evidence (an image file seen a week or more earlier, or a strong AI-image flag with no corroboration).</p>
+      <p><b>This is a heuristic, not a deepfake detector or proof.</b> It cannot catch every fake, can wrongly flag real material, and a “Likely credible” post can still be wrong. X/Twitter is not used (its API has no free tier); Reddit is the only social source.</p>
       <h3>How tagging works</h3>
       <p>With a <code>GEMINI_API_KEY</code> (preferred) or <code>OPENAI_API_KEY</code> set, an LLM writes a two-sentence summary, an impact tag, and—for aircraft stories—likely public tickers. Without a key, a keyword model tags it: supply-risk words (Hormuz, tanker, blockade…) push oil ↑, de-escalation words push oil ↓, contract/interceptor/arms-sale or flight-test words push defense ↑. Aircraft stories also get a prototype / experimental / unidentified class and conservative ticker tags (for example NOC for B-21, BA/LMT for F-47/NGAD, RTX for HACM/AMRAAM, KTOS and AVAV as public drone comparables when the prime is private). Keyword tags are always low or medium confidence.</p>
       <p>The impact strip sums the last 72 hours of tags per region (+1/−1, weighted ×1/×2/×3 by confidence) so you can compare the news signal with what prices actually did.</p>

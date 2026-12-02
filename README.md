@@ -49,6 +49,14 @@ Without a key the app tags stories with a keyword model and says so on every tag
   Dec 2, 2026 snapshot if the fetch fails.
 * **Event feed** with search, filters (region, asset type, impact) and sorting.
 
+## Recent news only, Reddit, and the authenticity check
+
+- **Recency:** live items older than `MAX_AGE_HOURS` (default 72) are dropped from the cache and the UI. Times show as "3h ago" and the feed is newest first. The curated starter stories that are older than the window live in an **archive** (the "Show archive" checkbox, off by default) so the map is never silently empty.
+- **Reddit (only social source):** new posts from r/CredibleDefense, LessCredibleDefence, geopolitics, aviation, UAP, OSINT, navy, airforce and keyword-filtered worldnews, labelled "Social / unverified". X/Twitter is not used: its API has no free tier ($0.005 per post read, pay-per-use) and scraping it breaks its terms.
+- **Reddit access:** Reddit now blocks anonymous JSON/RSS from many hosting IPs and requires approval for API use. The app tries anonymously (descriptive User-Agent, stops at the first 403/429, backs off for an hour) and shows the real state in `/api/status` -> `sources.reddit` and in a banner in the feed. For reliable access, request Data API access from Reddit, create an app at reddit.com/prefs/apps, then set `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` and `REDDIT_USERNAME`.
+- **Authenticity badge (heuristic, not proof, not a deepfake detector):** *Likely credible / Unverified / Likely fake or recycled*, with reasons. Signals: corroboration by mainstream outlets within `CORROBORATE_HOURS`, a link to an established outlet, subreddit sourcing standards, account age (OAuth only), Gemini text review, Gemini image review for AI artifacts, and a same-image-seen-before check. "Likely fake or recycled" needs hard evidence. Posts affect the oil/defense impact tags only when "Likely credible".
+- Run the offline tests with `python3 tests/test_social.py`.
+
 ## Scope (on purpose)
 
 * Region-level public reporting only: no coordinates of individual units.
@@ -56,6 +64,9 @@ Without a key the app tags stories with a keyword model and says so on every tag
 * Base locations are well-known public facilities linked to their official pages.
 
 ## Files
+
+- `social.py` - Reddit fetching, corroboration and authenticity scoring
+- `tests/test_social.py` - offline tests
 
 * `server.py` — backend (standard library only): ingestion, tagging, market fetch, JSON API, static files.
 * `static/` — frontend (`index.html`, `app.js`, `style.css`).
