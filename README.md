@@ -69,7 +69,7 @@ Without a key the app tags stories with a keyword model and says so on every tag
 - `tests/test_social.py` - offline tests
 
 * `server.py` — backend (standard library only): ingestion, tagging, market fetch, JSON API, static files.
-* `static/` — frontend (`index.html`, `app.js`, `style.css`).
+* `static/` — frontend (`home.html` at `/`, `map.html` at `/map`, `app.js`, `panels.js`, `risk.js`, `style.css`).
 * `data/pois.json` — places on the map. Add your own here.
 * `data/seed_events.json` — curated, sourced events researched Dec 2, 2026.
 * `data/market_snapshot.json` — fallback price history.
@@ -87,7 +87,7 @@ copied from them; this app is a small standalone build.
 ## Conflict Risk layer (experimental)
 
 **An experimental estimate from free public data, not a prediction.** Tick "Conflict risk (experimental)" on the map
-(or open `/#risk=1`, `/#risk=long&iso3=UKR`) to shade countries 0-100 and click one for its score, top signals and a
+(or open `/map#risk=1`, `/map#risk=long&iso3=UKR`) to shade countries 0-100 and click one for its score, top signals and a
 one-line Gemini explanation. The Risk tab ranks countries; About explains the formula.
 
 * Code: `risk.py`. All weights: `data/risk_config.json`. Static tables: `data/risk_countries.json`
@@ -99,3 +99,11 @@ one-line Gemini explanation. The Risk tab ranks countries; About explains the fo
   of every signal z-score and score, for a later logistic-regression backtest).
 * After a restart the app backfills 30 days of GDELT (4 files a day, about 11 MB) so the baselines exist again.
   Set `RISK_ENABLED=0` to turn the layer off.
+
+## UI
+
+* `/` is the landing page (live stats from the APIs); `/map` is the map app. Old links such as `/#risk=1` or `/#tab=markets`
+  redirect to `/map` with the same hash.
+* On the map every panel (header, ticker, navigate, layers, legend, sidebar) has a minimize button; **F** or **H** hides
+  everything for a full map (Esc or the "Show panels" pill restores). State is saved in `localStorage` (`osint.panels.v1`).
+* Basemap: Esri World Dark Gray (free, no key). CARTO's free raster tiles now require a key, so they are not used.
