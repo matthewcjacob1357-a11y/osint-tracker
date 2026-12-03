@@ -1,0 +1,3731 @@
+{
+"countries": {
+"AFG": {
+"bbox": [
+60.528,
+29.319,
+75.158,
+38.486
+],
+"centroid": [
+34.804,
+67.691
+],
+"fips": [
+"AF"
+],
+"iso2": "AF",
+"iso3": "AFG",
+"name": "Afghanistan",
+"region": "Asia",
+"subregion": "Southern Asia"
+},
+"AGO": {
+"bbox": [
+11.64,
+-17.931,
+24.08,
+-4.438
+],
+"centroid": [
+-10.935,
+17.44
+],
+"fips": [
+"AO"
+],
+"iso2": "AO",
+"iso3": "AGO",
+"name": "Angola",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"ALB": {
+"bbox": [
+19.304,
+39.625,
+21.02,
+42.688
+],
+"centroid": [
+41.273,
+20.11
+],
+"fips": [
+"AL"
+],
+"iso2": "AL",
+"iso3": "ALB",
+"name": "Albania",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"ARE": {
+"bbox": [
+51.58,
+22.497,
+56.397,
+26.055
+],
+"centroid": [
+24.195,
+54.243
+],
+"fips": [
+"AE"
+],
+"iso2": "AE",
+"iso3": "ARE",
+"name": "United Arab Emirates",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"ARG": {
+"bbox": [
+-73.415,
+-55.25,
+-53.628,
+-21.832
+],
+"centroid": [
+-36.943,
+-65.152
+],
+"fips": [
+"AR"
+],
+"iso2": "AR",
+"iso3": "ARG",
+"name": "Argentina",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"ARM": {
+"bbox": [
+43.583,
+38.741,
+46.506,
+41.248
+],
+"centroid": [
+40.062,
+45.164
+],
+"fips": [
+"AM"
+],
+"iso2": "AM",
+"iso3": "ARM",
+"name": "Armenia",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"ATA": {
+"bbox": [
+-179.942,
+-85.609,
+180,
+-63.271
+],
+"centroid": [
+-72.905,
+-2.818
+],
+"fips": [
+"AY"
+],
+"iso2": "AQ",
+"iso3": "ATA",
+"name": "Antarctica",
+"region": "",
+"subregion": ""
+},
+"ATF": {
+"bbox": [
+68.72,
+-49.775,
+70.56,
+-48.625
+],
+"centroid": [
+-49.119,
+69.461
+],
+"fips": [
+"FS"
+],
+"iso2": "TF",
+"iso3": "ATF",
+"name": "French Southern and Antarctic Lands",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"AUS": {
+"bbox": [
+113.339,
+-43.635,
+153.569,
+-10.668
+],
+"centroid": [
+-23.722,
+133.324
+],
+"fips": [
+"AT",
+"AS",
+"CR"
+],
+"iso2": "AU",
+"iso3": "AUS",
+"name": "Australia",
+"region": "Oceania",
+"subregion": "Australia and New Zealand"
+},
+"AUT": {
+"bbox": [
+9.48,
+46.432,
+16.98,
+49.039
+],
+"centroid": [
+47.645,
+13.485
+],
+"fips": [
+"AU"
+],
+"iso2": "AT",
+"iso3": "AUT",
+"name": "Austria",
+"region": "Europe",
+"subregion": "Western Europe"
+},
+"AZE": {
+"bbox": [
+44.794,
+38.27,
+50.393,
+41.861
+],
+"centroid": [
+40.355,
+47.433
+],
+"fips": [
+"AJ"
+],
+"iso2": "AZ",
+"iso3": "AZE",
+"name": "Azerbaijan",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"BDI": {
+"bbox": [
+29.025,
+-4.5,
+30.752,
+-2.348
+],
+"centroid": [
+-3.394,
+29.955
+],
+"fips": [
+"BY"
+],
+"iso2": "BI",
+"iso3": "BDI",
+"name": "Burundi",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"BEL": {
+"bbox": [
+2.514,
+49.529,
+6.157,
+51.475
+],
+"centroid": [
+50.668,
+4.392
+],
+"fips": [
+"BE"
+],
+"iso2": "BE",
+"iso3": "BEL",
+"name": "Belgium",
+"region": "Europe",
+"subregion": "Western Europe"
+},
+"BEN": {
+"bbox": [
+0.772,
+6.142,
+3.797,
+12.236
+],
+"centroid": [
+9.808,
+2.327
+],
+"fips": [
+"BN"
+],
+"iso2": "BJ",
+"iso3": "BEN",
+"name": "Benin",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"BFA": {
+"bbox": [
+-5.471,
+9.611,
+2.177,
+15.116
+],
+"centroid": [
+12.093,
+-1.85
+],
+"fips": [
+"UV"
+],
+"iso2": "BF",
+"iso3": "BFA",
+"name": "Burkina Faso",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"BGD": {
+"bbox": [
+88.084,
+20.671,
+92.673,
+26.447
+],
+"centroid": [
+23.399,
+90.611
+],
+"fips": [
+"BG"
+],
+"iso2": "BD",
+"iso3": "BGD",
+"name": "Bangladesh",
+"region": "Asia",
+"subregion": "Southern Asia"
+},
+"BGR": {
+"bbox": [
+22.381,
+41.234,
+28.558,
+44.235
+],
+"centroid": [
+42.894,
+24.687
+],
+"fips": [
+"BU"
+],
+"iso2": "BG",
+"iso3": "BGR",
+"name": "Bulgaria",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"BHS": {
+"bbox": [
+-78.98,
+23.71,
+-77,
+27.04
+],
+"centroid": [
+24.351,
+-77.864
+],
+"fips": [
+"BF"
+],
+"iso2": "BS",
+"iso3": "BHS",
+"name": "The Bahamas",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"BIH": {
+"bbox": [
+15.75,
+42.65,
+19.6,
+45.234
+],
+"centroid": [
+44.255,
+17.892
+],
+"fips": [
+"BK"
+],
+"iso2": "BA",
+"iso3": "BIH",
+"name": "Bosnia and Herzegovina",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"BLR": {
+"bbox": [
+23.199,
+51.32,
+32.694,
+56.169
+],
+"centroid": [
+53.325,
+28.114
+],
+"fips": [
+"BO"
+],
+"iso2": "BY",
+"iso3": "BLR",
+"name": "Belarus",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"BLZ": {
+"bbox": [
+-89.229,
+15.887,
+-88.107,
+18.5
+],
+"centroid": [
+17.417,
+-88.63
+],
+"fips": [
+"BH"
+],
+"iso2": "BZ",
+"iso3": "BLZ",
+"name": "Belize",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"BMU": {
+"bbox": [
+-64.885,
+32.246,
+-64.646,
+32.388
+],
+"centroid": [
+32.313,
+-64.77
+],
+"fips": [
+"BD"
+],
+"iso2": "BM",
+"iso3": "BMU",
+"name": "Bermuda",
+"region": "Americas",
+"subregion": "Northern America"
+},
+"BOL": {
+"bbox": [
+-69.59,
+-22.873,
+-57.498,
+-9.762
+],
+"centroid": [
+-16.521,
+-64.019
+],
+"fips": [
+"BL"
+],
+"iso2": "BO",
+"iso3": "BOL",
+"name": "Bolivia",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"BRA": {
+"bbox": [
+-73.987,
+-33.768,
+-34.73,
+5.244
+],
+"centroid": [
+-9.639,
+-56.947
+],
+"fips": [
+"BR"
+],
+"iso2": "BR",
+"iso3": "BRA",
+"name": "Brazil",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"BRN": {
+"bbox": [
+114.204,
+4.008,
+115.451,
+5.448
+],
+"centroid": [
+4.628,
+114.843
+],
+"fips": [
+"BX"
+],
+"iso2": "BN",
+"iso3": "BRN",
+"name": "Brunei",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"BTN": {
+"bbox": [
+88.814,
+26.719,
+92.104,
+28.296
+],
+"centroid": [
+27.468,
+90.615
+],
+"fips": [
+"BT"
+],
+"iso2": "BT",
+"iso3": "BTN",
+"name": "Bhutan",
+"region": "Asia",
+"subregion": "Southern Asia"
+},
+"BWA": {
+"bbox": [
+19.895,
+-26.829,
+29.432,
+-17.662
+],
+"centroid": [
+-22.388,
+24.377
+],
+"fips": [
+"BC"
+],
+"iso2": "BW",
+"iso3": "BWA",
+"name": "Botswana",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"CAF": {
+"bbox": [
+14.459,
+2.268,
+27.374,
+11.142
+],
+"centroid": [
+6.33,
+20.508
+],
+"fips": [
+"CT"
+],
+"iso2": "CF",
+"iso3": "CAF",
+"name": "Central African Republic",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"CAN": {
+"bbox": [
+-140.998,
+41.675,
+-52.648,
+83.233
+],
+"centroid": [
+56.478,
+-90.624
+],
+"fips": [
+"CA"
+],
+"iso2": "CA",
+"iso3": "CAN",
+"name": "Canada",
+"region": "Americas",
+"subregion": "Northern America"
+},
+"CHE": {
+"bbox": [
+6.023,
+45.777,
+10.443,
+47.831
+],
+"centroid": [
+46.797,
+8.307
+],
+"fips": [
+"SZ"
+],
+"iso2": "CH",
+"iso3": "CHE",
+"name": "Switzerland",
+"region": "Europe",
+"subregion": "Western Europe"
+},
+"CHL": {
+"bbox": [
+-75.644,
+-55.612,
+-66.96,
+-17.58
+],
+"centroid": [
+-38.157,
+-71.434
+],
+"fips": [
+"CI"
+],
+"iso2": "CL",
+"iso3": "CHL",
+"name": "Chile",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"CHN": {
+"bbox": [
+73.675,
+18.198,
+135.026,
+53.459
+],
+"centroid": [
+37.339,
+105.874
+],
+"fips": [
+"CH"
+],
+"iso2": "CN",
+"iso3": "CHN",
+"name": "China",
+"region": "Asia",
+"subregion": "Eastern Asia"
+},
+"CIV": {
+"bbox": [
+-8.603,
+4.338,
+-2.562,
+10.524
+],
+"centroid": [
+7.831,
+-6.233
+],
+"fips": [
+"IV"
+],
+"iso2": "CI",
+"iso3": "CIV",
+"name": "Ivory Coast",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"CMR": {
+"bbox": [
+8.489,
+1.728,
+16.013,
+12.859
+],
+"centroid": [
+6.733,
+13.145
+],
+"fips": [
+"CM"
+],
+"iso2": "CM",
+"iso3": "CMR",
+"name": "Cameroon",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"COD": {
+"bbox": [
+12.182,
+-13.257,
+31.174,
+5.256
+],
+"centroid": [
+-3.771,
+23.014
+],
+"fips": [
+"CG"
+],
+"iso2": "CD",
+"iso3": "COD",
+"name": "Democratic Republic of the Congo",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"COG": {
+"bbox": [
+11.094,
+-5.038,
+18.453,
+3.728
+],
+"centroid": [
+-1.089,
+14.816
+],
+"fips": [
+"CF"
+],
+"iso2": "CG",
+"iso3": "COG",
+"name": "Republic of the Congo",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"COL": {
+"bbox": [
+-78.991,
+-4.298,
+-66.876,
+12.437
+],
+"centroid": [
+4.477,
+-72.738
+],
+"fips": [
+"CO"
+],
+"iso2": "CO",
+"iso3": "COL",
+"name": "Colombia",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"CRI": {
+"bbox": [
+-85.942,
+8.225,
+-82.546,
+11.217
+],
+"centroid": [
+9.785,
+-84.173
+],
+"fips": [
+"CS"
+],
+"iso2": "CR",
+"iso3": "CRI",
+"name": "Costa Rica",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"CUB": {
+"bbox": [
+-84.975,
+19.855,
+-74.178,
+23.189
+],
+"centroid": [
+21.723,
+-79.733
+],
+"fips": [
+"CU"
+],
+"iso2": "CU",
+"iso3": "CUB",
+"name": "Cuba",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"CYP": {
+"bbox": [
+32.257,
+34.572,
+34.005,
+35.173
+],
+"centroid": [
+35.019,
+33.327
+],
+"fips": [
+"CY"
+],
+"iso2": "CY",
+"iso3": "CYP",
+"name": "Cyprus",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"CZE": {
+"bbox": [
+12.24,
+48.555,
+18.853,
+51.117
+],
+"centroid": [
+49.707,
+15.904
+],
+"fips": [
+"EZ"
+],
+"iso2": "CZ",
+"iso3": "CZE",
+"name": "Czech Republic",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"DEU": {
+"bbox": [
+5.989,
+47.302,
+15.017,
+54.983
+],
+"centroid": [
+51.066,
+10.619
+],
+"fips": [
+"GM"
+],
+"iso2": "DE",
+"iso3": "DEU",
+"name": "Germany",
+"region": "Europe",
+"subregion": "Western Europe"
+},
+"DJI": {
+"bbox": [
+41.662,
+10.927,
+43.318,
+12.7
+],
+"centroid": [
+11.811,
+42.571
+],
+"fips": [
+"DJ"
+],
+"iso2": "DJ",
+"iso3": "DJI",
+"name": "Djibouti",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"DNK": {
+"bbox": [
+8.09,
+54.8,
+12.69,
+57.73
+],
+"centroid": [
+56.36,
+9.678
+],
+"fips": [
+"DA"
+],
+"iso2": "DK",
+"iso3": "DNK",
+"name": "Denmark",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"DOM": {
+"bbox": [
+-71.945,
+17.599,
+-68.318,
+19.885
+],
+"centroid": [
+18.79,
+-70.494
+],
+"fips": [
+"DR"
+],
+"iso2": "DO",
+"iso3": "DOM",
+"name": "Dominican Republic",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"DZA": {
+"bbox": [
+-8.684,
+19.057,
+12.0,
+37.118
+],
+"centroid": [
+29.602,
+3.35
+],
+"fips": [
+"AG"
+],
+"iso2": "DZ",
+"iso3": "DZA",
+"name": "Algeria",
+"region": "Africa",
+"subregion": "Northern Africa"
+},
+"ECU": {
+"bbox": [
+-80.968,
+-4.959,
+-75.234,
+1.381
+],
+"centroid": [
+-1.736,
+-78.854
+],
+"fips": [
+"EC"
+],
+"iso2": "EC",
+"iso3": "ECU",
+"name": "Ecuador",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"EGY": {
+"bbox": [
+24.7,
+22,
+36.866,
+31.586
+],
+"centroid": [
+28.243,
+31.516
+],
+"fips": [
+"EG"
+],
+"iso2": "EG",
+"iso3": "EGY",
+"name": "Egypt",
+"region": "Africa",
+"subregion": "Northern Africa"
+},
+"ERI": {
+"bbox": [
+36.323,
+12.455,
+43.081,
+17.998
+],
+"centroid": [
+14.645,
+39.8
+],
+"fips": [
+"ER"
+],
+"iso2": "ER",
+"iso3": "ERI",
+"name": "Eritrea",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"ESH": {
+"bbox": [
+-17.063,
+21.0,
+-8.665,
+27.656
+],
+"centroid": [
+24.759,
+-12.032
+],
+"fips": [
+"WI"
+],
+"iso2": "EH",
+"iso3": "ESH",
+"name": "Western Sahara",
+"region": "Africa",
+"subregion": "Northern Africa"
+},
+"ESP": {
+"bbox": [
+-9.393,
+35.947,
+3.039,
+43.748
+],
+"centroid": [
+40.269,
+-4.482
+],
+"fips": [
+"SP"
+],
+"iso2": "ES",
+"iso3": "ESP",
+"name": "Spain",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"EST": {
+"bbox": [
+23.34,
+57.475,
+28.132,
+59.611
+],
+"centroid": [
+58.507,
+25.71
+],
+"fips": [
+"EN"
+],
+"iso2": "EE",
+"iso3": "EST",
+"name": "Estonia",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"ETH": {
+"bbox": [
+32.954,
+3.422,
+47.789,
+14.959
+],
+"centroid": [
+9.101,
+39.042
+],
+"fips": [
+"ET"
+],
+"iso2": "ET",
+"iso3": "ETH",
+"name": "Ethiopia",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"FIN": {
+"bbox": [
+20.646,
+59.846,
+31.516,
+70.164
+],
+"centroid": [
+65.477,
+25.772
+],
+"fips": [
+"FI"
+],
+"iso2": "FI",
+"iso3": "FIN",
+"name": "Finland",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"FJI": {
+"bbox": [
+-180,
+-18.288,
+180,
+-16.021
+],
+"centroid": [
+-17.725,
+178.046
+],
+"fips": [
+"FJ"
+],
+"iso2": "FJ",
+"iso3": "FJI",
+"name": "Fiji",
+"region": "Oceania",
+"subregion": "Melanesia"
+},
+"FLK": {
+"bbox": [
+-61.2,
+-52.3,
+-57.75,
+-51.1
+],
+"centroid": [
+-51.735,
+-59.585
+],
+"fips": [
+"FK"
+],
+"iso2": "FK",
+"iso3": "FLK",
+"name": "Falkland Islands",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"FRA": {
+"bbox": [
+-4.592,
+41.38,
+9.56,
+51.149
+],
+"centroid": [
+47.024,
+3.246
+],
+"fips": [
+"FR"
+],
+"iso2": "FR",
+"iso3": "FRA",
+"name": "France",
+"region": "Europe",
+"subregion": "Western Europe"
+},
+"GAB": {
+"bbox": [
+8.798,
+-3.979,
+14.425,
+2.327
+],
+"centroid": [
+-0.539,
+11.885
+],
+"fips": [
+"GB"
+],
+"iso2": "GA",
+"iso3": "GAB",
+"name": "Gabon",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"GBR": {
+"bbox": [
+-7.572,
+49.96,
+1.682,
+58.635
+],
+"centroid": [
+54.006,
+-3.083
+],
+"fips": [
+"GK",
+"IM",
+"JE",
+"UK"
+],
+"iso2": "GB",
+"iso3": "GBR",
+"name": "United Kingdom",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"GEO": {
+"bbox": [
+39.955,
+41.064,
+46.638,
+43.553
+],
+"centroid": [
+42.179,
+43.43
+],
+"fips": [
+"GG"
+],
+"iso2": "GE",
+"iso3": "GEO",
+"name": "Georgia",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"GHA": {
+"bbox": [
+-3.244,
+4.71,
+1.06,
+11.098
+],
+"centroid": [
+8.087,
+-0.929
+],
+"fips": [
+"GH"
+],
+"iso2": "GH",
+"iso3": "GHA",
+"name": "Ghana",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"GIN": {
+"bbox": [
+-15.13,
+7.309,
+-7.832,
+12.586
+],
+"centroid": [
+10.349,
+-10.909
+],
+"fips": [
+"GV"
+],
+"iso2": "GN",
+"iso3": "GIN",
+"name": "Guinea",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"GMB": {
+"bbox": [
+-16.842,
+13.13,
+-13.845,
+13.876
+],
+"centroid": [
+13.474,
+-15.295
+],
+"fips": [
+"GA"
+],
+"iso2": "GM",
+"iso3": "GMB",
+"name": "Gambia",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"GNB": {
+"bbox": [
+-16.677,
+11.04,
+-13.7,
+12.628
+],
+"centroid": [
+11.908,
+-15.133
+],
+"fips": [
+"PU"
+],
+"iso2": "GW",
+"iso3": "GNB",
+"name": "Guinea Bissau",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"GNQ": {
+"bbox": [
+9.306,
+1.01,
+11.285,
+2.284
+],
+"centroid": [
+1.407,
+10.047
+],
+"fips": [
+"EK"
+],
+"iso2": "GQ",
+"iso3": "GNQ",
+"name": "Equatorial Guinea",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"GRC": {
+"bbox": [
+20.15,
+34.92,
+26.604,
+41.827
+],
+"centroid": [
+39.802,
+23.223
+],
+"fips": [
+"GR"
+],
+"iso2": "GR",
+"iso3": "GRC",
+"name": "Greece",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"GRL": {
+"bbox": [
+-73.297,
+60.037,
+-12.209,
+83.645
+],
+"centroid": [
+74.148,
+-41.031
+],
+"fips": [
+"GL"
+],
+"iso2": "GL",
+"iso3": "GRL",
+"name": "Greenland",
+"region": "Americas",
+"subregion": "Northern America"
+},
+"GTM": {
+"bbox": [
+-92.229,
+13.735,
+-88.225,
+17.819
+],
+"centroid": [
+15.508,
+-90.209
+],
+"fips": [
+"GT"
+],
+"iso2": "GT",
+"iso3": "GTM",
+"name": "Guatemala",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"GUF": {
+"bbox": [
+-54.525,
+2.053,
+-51.658,
+5.757
+],
+"centroid": [
+3.461,
+-53.418
+],
+"fips": [
+"FG"
+],
+"iso2": "GF",
+"iso3": "GUF",
+"name": "French Guiana",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"GUY": {
+"bbox": [
+-61.41,
+1.268,
+-56.539,
+8.367
+],
+"centroid": [
+4.643,
+-58.979
+],
+"fips": [
+"GY"
+],
+"iso2": "GY",
+"iso3": "GUY",
+"name": "Guyana",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"HND": {
+"bbox": [
+-89.353,
+12.985,
+-83.147,
+16.005
+],
+"centroid": [
+14.711,
+-86.381
+],
+"fips": [
+"HO"
+],
+"iso2": "HN",
+"iso3": "HND",
+"name": "Honduras",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"HRV": {
+"bbox": [
+13.657,
+42.48,
+19.39,
+46.504
+],
+"centroid": [
+44.888,
+16.437
+],
+"fips": [
+"HR"
+],
+"iso2": "HR",
+"iso3": "HRV",
+"name": "Croatia",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"HTI": {
+"bbox": [
+-74.458,
+18.031,
+-71.625,
+19.916
+],
+"centroid": [
+18.849,
+-72.773
+],
+"fips": [
+"HA"
+],
+"iso2": "HT",
+"iso3": "HTI",
+"name": "Haiti",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"HUN": {
+"bbox": [
+16.202,
+45.759,
+22.711,
+48.624
+],
+"centroid": [
+47.414,
+19.055
+],
+"fips": [
+"HU"
+],
+"iso2": "HU",
+"iso3": "HUN",
+"name": "Hungary",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"IDN": {
+"bbox": [
+95.293,
+-10.36,
+141.034,
+5.48
+],
+"centroid": [
+-2.027,
+121.644
+],
+"fips": [
+"ID"
+],
+"iso2": "ID",
+"iso3": "IDN",
+"name": "Indonesia",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"IND": {
+"bbox": [
+68.177,
+7.966,
+97.403,
+35.494
+],
+"centroid": [
+24.019,
+83.445
+],
+"fips": [
+"IN"
+],
+"iso2": "IN",
+"iso3": "IND",
+"name": "India",
+"region": "Asia",
+"subregion": "Southern Asia"
+},
+"IRL": {
+"bbox": [
+-9.977,
+51.669,
+-6.033,
+55.132
+],
+"centroid": [
+53.532,
+-7.723
+],
+"fips": [
+"EI"
+],
+"iso2": "IE",
+"iso3": "IRL",
+"name": "Ireland",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"IRN": {
+"bbox": [
+44.109,
+25.078,
+63.317,
+39.713
+],
+"centroid": [
+33.4,
+53.416
+],
+"fips": [
+"IR"
+],
+"iso2": "IR",
+"iso3": "IRN",
+"name": "Iran",
+"region": "Asia",
+"subregion": "Southern Asia"
+},
+"IRQ": {
+"bbox": [
+38.792,
+29.099,
+48.568,
+37.385
+],
+"centroid": [
+33.566,
+44.606
+],
+"fips": [
+"IZ"
+],
+"iso2": "IQ",
+"iso3": "IRQ",
+"name": "Iraq",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"ISL": {
+"bbox": [
+-24.326,
+63.496,
+-13.61,
+66.527
+],
+"centroid": [
+65.278,
+-19.266
+],
+"fips": [
+"IC"
+],
+"iso2": "IS",
+"iso3": "ISL",
+"name": "Iceland",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"ISR": {
+"bbox": [
+34.265,
+29.501,
+35.836,
+33.277
+],
+"centroid": [
+32.16,
+35.201
+],
+"fips": [
+"IS"
+],
+"iso2": "IL",
+"iso3": "ISR",
+"name": "Israel",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"ITA": {
+"bbox": [
+6.75,
+36.62,
+18.48,
+47.115
+],
+"centroid": [
+43.085,
+12.656
+],
+"fips": [
+"IT"
+],
+"iso2": "IT",
+"iso3": "ITA",
+"name": "Italy",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"JAM": {
+"bbox": [
+-78.338,
+17.701,
+-76.2,
+18.524
+],
+"centroid": [
+18.188,
+-77.348
+],
+"fips": [
+"JM"
+],
+"iso2": "JM",
+"iso3": "JAM",
+"name": "Jamaica",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"JOR": {
+"bbox": [
+34.923,
+29.197,
+39.195,
+33.379
+],
+"centroid": [
+31.132,
+36.651
+],
+"fips": [
+"JO"
+],
+"iso2": "JO",
+"iso3": "JOR",
+"name": "Jordan",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"JPN": {
+"bbox": [
+129.408,
+31.03,
+145.543,
+45.551
+],
+"centroid": [
+35.665,
+135.971
+],
+"fips": [
+"JA"
+],
+"iso2": "JP",
+"iso3": "JPN",
+"name": "Japan",
+"region": "Asia",
+"subregion": "Eastern Asia"
+},
+"KAZ": {
+"bbox": [
+46.466,
+40.662,
+87.36,
+55.385
+],
+"centroid": [
+47.202,
+65.106
+],
+"fips": [
+"KZ"
+],
+"iso2": "KZ",
+"iso3": "KAZ",
+"name": "Kazakhstan",
+"region": "Asia",
+"subregion": "Central Asia"
+},
+"KEN": {
+"bbox": [
+33.894,
+-4.677,
+41.855,
+5.506
+],
+"centroid": [
+1.218,
+37.872
+],
+"fips": [
+"KE"
+],
+"iso2": "KE",
+"iso3": "KEN",
+"name": "Kenya",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"KGZ": {
+"bbox": [
+69.465,
+39.279,
+80.26,
+43.298
+],
+"centroid": [
+41.364,
+73.977
+],
+"fips": [
+"KG"
+],
+"iso2": "KG",
+"iso3": "KGZ",
+"name": "Kyrgyzstan",
+"region": "Asia",
+"subregion": "Central Asia"
+},
+"KHM": {
+"bbox": [
+102.348,
+10.487,
+107.615,
+14.571
+],
+"centroid": [
+12.55,
+104.949
+],
+"fips": [
+"CB"
+],
+"iso2": "KH",
+"iso3": "KHM",
+"name": "Cambodia",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"KOR": {
+"bbox": [
+126.117,
+34.39,
+129.468,
+38.612
+],
+"centroid": [
+36.762,
+127.582
+],
+"fips": [
+"KS"
+],
+"iso2": "KR",
+"iso3": "KOR",
+"name": "South Korea",
+"region": "Asia",
+"subregion": "Eastern Asia"
+},
+"KWT": {
+"bbox": [
+46.569,
+28.526,
+48.416,
+30.059
+],
+"centroid": [
+29.337,
+47.742
+],
+"fips": [
+"KU"
+],
+"iso2": "KW",
+"iso3": "KWT",
+"name": "Kuwait",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"LAO": {
+"bbox": [
+100.116,
+13.881,
+107.565,
+22.465
+],
+"centroid": [
+18.286,
+103.634
+],
+"fips": [
+"LA"
+],
+"iso2": "LA",
+"iso3": "LAO",
+"name": "Laos",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"LBN": {
+"bbox": [
+35.126,
+33.089,
+36.612,
+34.645
+],
+"centroid": [
+33.798,
+35.852
+],
+"fips": [
+"LE"
+],
+"iso2": "LB",
+"iso3": "LBN",
+"name": "Lebanon",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"LBR": {
+"bbox": [
+-11.439,
+4.356,
+-7.54,
+8.541
+],
+"centroid": [
+6.631,
+-9.116
+],
+"fips": [
+"LI"
+],
+"iso2": "LR",
+"iso3": "LBR",
+"name": "Liberia",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"LBY": {
+"bbox": [
+9.319,
+19.58,
+25.165,
+33.137
+],
+"centroid": [
+28.492,
+16.457
+],
+"fips": [
+"LY"
+],
+"iso2": "LY",
+"iso3": "LBY",
+"name": "Libya",
+"region": "Africa",
+"subregion": "Northern Africa"
+},
+"LKA": {
+"bbox": [
+79.695,
+5.968,
+81.788,
+9.824
+],
+"centroid": [
+7.631,
+80.864
+],
+"fips": [
+"CE"
+],
+"iso2": "LK",
+"iso3": "LKA",
+"name": "Sri Lanka",
+"region": "Asia",
+"subregion": "Southern Asia"
+},
+"LSO": {
+"bbox": [
+26.999,
+-30.645,
+29.325,
+-28.648
+],
+"centroid": [
+-29.585,
+28.37
+],
+"fips": [
+"LT"
+],
+"iso2": "LS",
+"iso3": "LSO",
+"name": "Lesotho",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"LTU": {
+"bbox": [
+21.056,
+53.906,
+26.588,
+56.373
+],
+"centroid": [
+55.133,
+23.818
+],
+"fips": [
+"LH"
+],
+"iso2": "LT",
+"iso3": "LTU",
+"name": "Lithuania",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"LUX": {
+"bbox": [
+5.674,
+49.443,
+6.243,
+50.128
+],
+"centroid": [
+49.812,
+5.981
+],
+"fips": [
+"LU"
+],
+"iso2": "LU",
+"iso3": "LUX",
+"name": "Luxembourg",
+"region": "Europe",
+"subregion": "Western Europe"
+},
+"LVA": {
+"bbox": [
+21.056,
+55.615,
+28.177,
+57.97
+],
+"centroid": [
+56.792,
+24.657
+],
+"fips": [
+"LG"
+],
+"iso2": "LV",
+"iso3": "LVA",
+"name": "Latvia",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"MAR": {
+"bbox": [
+-17.02,
+21.421,
+-1.125,
+35.76
+],
+"centroid": [
+28.762,
+-9.464
+],
+"fips": [
+"MO"
+],
+"iso2": "MA",
+"iso3": "MAR",
+"name": "Morocco",
+"region": "Africa",
+"subregion": "Northern Africa"
+},
+"MDA": {
+"bbox": [
+26.619,
+45.488,
+30.025,
+48.467
+],
+"centroid": [
+47.047,
+28.47
+],
+"fips": [
+"MD"
+],
+"iso2": "MD",
+"iso3": "MDA",
+"name": "Moldova",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"MDG": {
+"bbox": [
+43.254,
+-25.601,
+50.477,
+-12.041
+],
+"centroid": [
+-17.971,
+46.989
+],
+"fips": [
+"MA"
+],
+"iso2": "MG",
+"iso3": "MDG",
+"name": "Madagascar",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"MEX": {
+"bbox": [
+-117.128,
+14.539,
+-86.812,
+32.721
+],
+"centroid": [
+23.835,
+-103.013
+],
+"fips": [
+"MX"
+],
+"iso2": "MX",
+"iso3": "MEX",
+"name": "Mexico",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"MKD": {
+"bbox": [
+20.463,
+40.843,
+22.952,
+42.32
+],
+"centroid": [
+41.646,
+21.582
+],
+"fips": [
+"MK"
+],
+"iso2": "MK",
+"iso3": "MKD",
+"name": "Macedonia",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"MLI": {
+"bbox": [
+-12.171,
+10.096,
+4.27,
+24.975
+],
+"centroid": [
+14.108,
+-5.811
+],
+"fips": [
+"ML"
+],
+"iso2": "ML",
+"iso3": "MLI",
+"name": "Mali",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"MLT": {
+"bbox": [
+14.18,
+35.82,
+14.566,
+36.076
+],
+"centroid": [
+35.88,
+14.474
+],
+"fips": [
+"MT"
+],
+"iso2": "MT",
+"iso3": "MLT",
+"name": "Malta",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"MMR": {
+"bbox": [
+92.303,
+9.933,
+101.18,
+28.336
+],
+"centroid": [
+19.997,
+97.145
+],
+"fips": [
+"BM"
+],
+"iso2": "MM",
+"iso3": "MMR",
+"name": "Myanmar",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"MNE": {
+"bbox": [
+18.45,
+41.878,
+20.34,
+43.524
+],
+"centroid": [
+42.736,
+19.432
+],
+"fips": [
+"MJ"
+],
+"iso2": "ME",
+"iso3": "MNE",
+"name": "Montenegro",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"MNG": {
+"bbox": [
+87.751,
+41.597,
+119.773,
+52.047
+],
+"centroid": [
+47.205,
+104.585
+],
+"fips": [
+"MG"
+],
+"iso2": "MN",
+"iso3": "MNG",
+"name": "Mongolia",
+"region": "Asia",
+"subregion": "Eastern Asia"
+},
+"MOZ": {
+"bbox": [
+30.179,
+-26.742,
+40.775,
+-10.317
+],
+"centroid": [
+-17.913,
+34.866
+],
+"fips": [
+"MZ"
+],
+"iso2": "MZ",
+"iso3": "MOZ",
+"name": "Mozambique",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"MRT": {
+"bbox": [
+-17.063,
+14.617,
+-4.923,
+27.396
+],
+"centroid": [
+18.668,
+-12.299
+],
+"fips": [
+"MR"
+],
+"iso2": "MR",
+"iso3": "MRT",
+"name": "Mauritania",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"MWI": {
+"bbox": [
+32.688,
+-16.801,
+35.772,
+-9.231
+],
+"centroid": [
+-12.996,
+34.127
+],
+"fips": [
+"MI"
+],
+"iso2": "MW",
+"iso3": "MWI",
+"name": "Malawi",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"MYS": {
+"bbox": [
+100.086,
+0.773,
+119.182,
+6.928
+],
+"centroid": [
+3.688,
+114.788
+],
+"fips": [
+"MY"
+],
+"iso2": "MY",
+"iso3": "MYS",
+"name": "Malaysia",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"NAM": {
+"bbox": [
+11.734,
+-29.045,
+25.084,
+-16.941
+],
+"centroid": [
+-21.647,
+17.848
+],
+"fips": [
+"WA"
+],
+"iso2": "NA",
+"iso3": "NAM",
+"name": "Namibia",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"NCL": {
+"bbox": [
+164.03,
+-22.4,
+167.12,
+-20.106
+],
+"centroid": [
+-21.178,
+165.512
+],
+"fips": [
+"NC"
+],
+"iso2": "NC",
+"iso3": "NCL",
+"name": "New Caledonia",
+"region": "Oceania",
+"subregion": "Melanesia"
+},
+"NER": {
+"bbox": [
+0.296,
+11.66,
+15.903,
+23.472
+],
+"centroid": [
+15.29,
+8.519
+],
+"fips": [
+"NG"
+],
+"iso2": "NE",
+"iso3": "NER",
+"name": "Niger",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"NGA": {
+"bbox": [
+2.692,
+4.241,
+14.577,
+13.866
+],
+"centroid": [
+9.706,
+8.449
+],
+"fips": [
+"NI"
+],
+"iso2": "NG",
+"iso3": "NGA",
+"name": "Nigeria",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"NIC": {
+"bbox": [
+-87.668,
+10.727,
+-83.147,
+15.016
+],
+"centroid": [
+13.082,
+-85.017
+],
+"fips": [
+"NU"
+],
+"iso2": "NI",
+"iso3": "NIC",
+"name": "Nicaragua",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"NLD": {
+"bbox": [
+3.315,
+50.804,
+7.092,
+53.51
+],
+"centroid": [
+52.159,
+5.586
+],
+"fips": [
+"NL"
+],
+"iso2": "NL",
+"iso3": "NLD",
+"name": "Netherlands",
+"region": "Europe",
+"subregion": "Western Europe"
+},
+"NOR": {
+"bbox": [
+4.992,
+58.079,
+31.293,
+80.657
+],
+"centroid": [
+66.264,
+18.028
+],
+"fips": [
+"NO"
+],
+"iso2": "NO",
+"iso3": "NOR",
+"name": "Norway",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"NPL": {
+"bbox": [
+80.088,
+26.398,
+88.175,
+30.423
+],
+"centroid": [
+28.209,
+84.559
+],
+"fips": [
+"NP"
+],
+"iso2": "NP",
+"iso3": "NPL",
+"name": "Nepal",
+"region": "Asia",
+"subregion": "Southern Asia"
+},
+"NZL": {
+"bbox": [
+166.509,
+-46.641,
+178.517,
+-34.451
+],
+"centroid": [
+-38.089,
+175.418
+],
+"fips": [
+"NZ"
+],
+"iso2": "NZ",
+"iso3": "NZL",
+"name": "New Zealand",
+"region": "Oceania",
+"subregion": "Australia and New Zealand"
+},
+"OMN": {
+"bbox": [
+52.0,
+16.651,
+59.808,
+26.396
+],
+"centroid": [
+20.821,
+56.655
+],
+"fips": [
+"MU"
+],
+"iso2": "OM",
+"iso3": "OMN",
+"name": "Oman",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"PAK": {
+"bbox": [
+60.874,
+23.692,
+77.837,
+37.133
+],
+"centroid": [
+30.815,
+69.403
+],
+"fips": [
+"PK"
+],
+"iso2": "PK",
+"iso3": "PAK",
+"name": "Pakistan",
+"region": "Asia",
+"subregion": "Southern Asia"
+},
+"PAN": {
+"bbox": [
+-82.966,
+7.221,
+-77.243,
+9.612
+],
+"centroid": [
+8.468,
+-80.327
+],
+"fips": [
+"PM"
+],
+"iso2": "PA",
+"iso3": "PAN",
+"name": "Panama",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"PER": {
+"bbox": [
+-81.411,
+-18.348,
+-68.665,
+-0.057
+],
+"centroid": [
+-7.928,
+-74.078
+],
+"fips": [
+"PE"
+],
+"iso2": "PE",
+"iso3": "PER",
+"name": "Peru",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"PHL": {
+"bbox": [
+117.174,
+5.581,
+126.537,
+18.505
+],
+"centroid": [
+15.378,
+121.785
+],
+"fips": [
+"RP"
+],
+"iso2": "PH",
+"iso3": "PHL",
+"name": "Philippines",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"PNG": {
+"bbox": [
+141.0,
+-10.652,
+156.02,
+-2.5
+],
+"centroid": [
+-7.913,
+146.396
+],
+"fips": [
+"PP"
+],
+"iso2": "PG",
+"iso3": "PNG",
+"name": "Papua New Guinea",
+"region": "Oceania",
+"subregion": "Melanesia"
+},
+"POL": {
+"bbox": [
+14.075,
+49.027,
+24.03,
+54.852
+],
+"centroid": [
+51.682,
+19.288
+],
+"fips": [
+"PL"
+],
+"iso2": "PL",
+"iso3": "POL",
+"name": "Poland",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"PRI": {
+"bbox": [
+-67.242,
+17.947,
+-65.591,
+18.521
+],
+"centroid": [
+18.276,
+-66.434
+],
+"fips": [
+"RQ"
+],
+"iso2": "PR",
+"iso3": "PRI",
+"name": "Puerto Rico",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"PRK": {
+"bbox": [
+124.266,
+37.669,
+130.78,
+42.985
+],
+"centroid": [
+39.886,
+127.329
+],
+"fips": [
+"KN"
+],
+"iso2": "KP",
+"iso3": "PRK",
+"name": "North Korea",
+"region": "Asia",
+"subregion": "Eastern Asia"
+},
+"PRT": {
+"bbox": [
+-9.527,
+36.838,
+-6.389,
+42.28
+],
+"centroid": [
+39.764,
+-8.039
+],
+"fips": [
+"PO"
+],
+"iso2": "PT",
+"iso3": "PRT",
+"name": "Portugal",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"PRY": {
+"bbox": [
+-62.685,
+-27.548,
+-54.293,
+-19.343
+],
+"centroid": [
+-23.365,
+-57.707
+],
+"fips": [
+"PA"
+],
+"iso2": "PY",
+"iso3": "PRY",
+"name": "Paraguay",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"PSE": {
+"bbox": [
+34.927,
+31.353,
+35.546,
+32.533
+],
+"centroid": [
+31.909,
+35.257
+],
+"fips": [
+"GZ",
+"WE"
+],
+"iso2": "PS",
+"iso3": "PSE",
+"name": "West Bank",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"QAT": {
+"bbox": [
+50.744,
+24.556,
+51.607,
+26.115
+],
+"centroid": [
+25.257,
+51.151
+],
+"fips": [
+"QA"
+],
+"iso2": "QA",
+"iso3": "QAT",
+"name": "Qatar",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"ROU": {
+"bbox": [
+20.22,
+43.688,
+29.627,
+48.221
+],
+"centroid": [
+45.911,
+25.063
+],
+"fips": [
+"RO"
+],
+"iso2": "RO",
+"iso3": "ROU",
+"name": "Romania",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"RUS": {
+"bbox": [
+-180,
+41.151,
+180,
+81.25
+],
+"centroid": [
+59.342,
+91.281
+],
+"fips": [
+"RS"
+],
+"iso2": "RU",
+"iso3": "RUS",
+"name": "Russia",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"RWA": {
+"bbox": [
+29.025,
+-2.918,
+30.816,
+-1.135
+],
+"centroid": [
+-1.976,
+29.888
+],
+"fips": [
+"RW"
+],
+"iso2": "RW",
+"iso3": "RWA",
+"name": "Rwanda",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"SAU": {
+"bbox": [
+34.632,
+16.348,
+55.667,
+32.161
+],
+"centroid": [
+23.869,
+43.697
+],
+"fips": [
+"SA"
+],
+"iso2": "SA",
+"iso3": "SAU",
+"name": "Saudi Arabia",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"SDN": {
+"bbox": [
+21.937,
+8.62,
+38.41,
+22
+],
+"centroid": [
+12.934,
+29.458
+],
+"fips": [
+"SU"
+],
+"iso2": "SD",
+"iso3": "SDN",
+"name": "Sudan",
+"region": "Africa",
+"subregion": "Northern Africa"
+},
+"SEN": {
+"bbox": [
+-17.625,
+12.332,
+-11.468,
+16.598
+],
+"centroid": [
+13.878,
+-14.591
+],
+"fips": [
+"SG"
+],
+"iso2": "SN",
+"iso3": "SEN",
+"name": "Senegal",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"SLB": {
+"bbox": [
+156.491,
+-10.826,
+162.399,
+-6.599
+],
+"centroid": [
+-7.934,
+159.158
+],
+"fips": [
+"BP"
+],
+"iso2": "SB",
+"iso3": "SLB",
+"name": "Solomon Islands",
+"region": "Oceania",
+"subregion": "Melanesia"
+},
+"SLE": {
+"bbox": [
+-13.247,
+6.786,
+-10.23,
+10.047
+],
+"centroid": [
+8.507,
+-11.62
+],
+"fips": [
+"SL"
+],
+"iso2": "SL",
+"iso3": "SLE",
+"name": "Sierra Leone",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"SLV": {
+"bbox": [
+-90.096,
+13.149,
+-87.724,
+14.424
+],
+"centroid": [
+13.803,
+-88.842
+],
+"fips": [
+"ES"
+],
+"iso2": "SV",
+"iso3": "SLV",
+"name": "El Salvador",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"SOM": {
+"bbox": [
+40.981,
+-1.683,
+51.134,
+12.025
+],
+"centroid": [
+6.787,
+47.067
+],
+"fips": [
+"SO"
+],
+"iso2": "SO",
+"iso3": "SOM",
+"name": "Somalia",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"SRB": {
+"bbox": [
+18.83,
+42.245,
+22.986,
+46.172
+],
+"centroid": [
+43.819,
+20.984
+],
+"fips": [
+"RI"
+],
+"iso2": "RS",
+"iso3": "SRB",
+"name": "Republic of Serbia",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"SSD": {
+"bbox": [
+23.887,
+3.509,
+35.298,
+12.248
+],
+"centroid": [
+8.104,
+30.142
+],
+"fips": [
+"OD"
+],
+"iso2": "SS",
+"iso3": "SSD",
+"name": "South Sudan",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"SUR": {
+"bbox": [
+-58.045,
+1.818,
+-53.958,
+6.025
+],
+"centroid": [
+3.838,
+-55.971
+],
+"fips": [
+"NS"
+],
+"iso2": "SR",
+"iso3": "SUR",
+"name": "Suriname",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"SVK": {
+"bbox": [
+16.88,
+47.758,
+22.558,
+49.572
+],
+"centroid": [
+48.776,
+19.24
+],
+"fips": [
+"LO"
+],
+"iso2": "SK",
+"iso3": "SVK",
+"name": "Slovakia",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"SVN": {
+"bbox": [
+13.698,
+45.452,
+16.565,
+46.852
+],
+"centroid": [
+46.107,
+14.995
+],
+"fips": [
+"SI"
+],
+"iso2": "SI",
+"iso3": "SVN",
+"name": "Slovenia",
+"region": "Europe",
+"subregion": "Southern Europe"
+},
+"SWE": {
+"bbox": [
+11.027,
+55.362,
+23.903,
+69.106
+],
+"centroid": [
+62.911,
+16.842
+],
+"fips": [
+"SW"
+],
+"iso2": "SE",
+"iso3": "SWE",
+"name": "Sweden",
+"region": "Europe",
+"subregion": "Northern Europe"
+},
+"SWZ": {
+"bbox": [
+30.677,
+-27.286,
+32.072,
+-25.66
+],
+"centroid": [
+-26.42,
+31.437
+],
+"fips": [
+"WZ"
+],
+"iso2": "SZ",
+"iso3": "SWZ",
+"name": "Swaziland",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"SYR": {
+"bbox": [
+35.701,
+32.313,
+42.35,
+37.23
+],
+"centroid": [
+35.171,
+38.064
+],
+"fips": [
+"SY"
+],
+"iso2": "SY",
+"iso3": "SYR",
+"name": "Syria",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"TCD": {
+"bbox": [
+13.54,
+7.422,
+23.887,
+23.41
+],
+"centroid": [
+12.88,
+17.834
+],
+"fips": [
+"CD"
+],
+"iso2": "TD",
+"iso3": "TCD",
+"name": "Chad",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"TGO": {
+"bbox": [
+-0.05,
+5.929,
+1.865,
+11.019
+],
+"centroid": [
+8.629,
+0.921
+],
+"fips": [
+"TO"
+],
+"iso2": "TG",
+"iso3": "TGO",
+"name": "Togo",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"THA": {
+"bbox": [
+97.376,
+5.691,
+105.589,
+20.418
+],
+"centroid": [
+13.148,
+100.62
+],
+"fips": [
+"TH"
+],
+"iso2": "TH",
+"iso3": "THA",
+"name": "Thailand",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"TJK": {
+"bbox": [
+67.442,
+36.738,
+74.98,
+40.96
+],
+"centroid": [
+38.588,
+70.865
+],
+"fips": [
+"TI"
+],
+"iso2": "TJ",
+"iso3": "TJK",
+"name": "Tajikistan",
+"region": "Asia",
+"subregion": "Central Asia"
+},
+"TKM": {
+"bbox": [
+52.502,
+35.271,
+66.546,
+42.752
+],
+"centroid": [
+39.216,
+58.618
+],
+"fips": [
+"TX"
+],
+"iso2": "TM",
+"iso3": "TKM",
+"name": "Turkmenistan",
+"region": "Asia",
+"subregion": "Central Asia"
+},
+"TLS": {
+"bbox": [
+124.969,
+-9.393,
+127.336,
+-8.273
+],
+"centroid": [
+-8.746,
+125.906
+],
+"fips": [
+"TT"
+],
+"iso2": "TL",
+"iso3": "TLS",
+"name": "East Timor",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"TTO": {
+"bbox": [
+-61.95,
+10,
+-60.895,
+10.89
+],
+"centroid": [
+10.479,
+-61.459
+],
+"fips": [
+"TD"
+],
+"iso2": "TT",
+"iso3": "TTO",
+"name": "Trinidad and Tobago",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"TUN": {
+"bbox": [
+7.524,
+30.308,
+11.489,
+37.35
+],
+"centroid": [
+34.017,
+9.842
+],
+"fips": [
+"TS"
+],
+"iso2": "TN",
+"iso3": "TUN",
+"name": "Tunisia",
+"region": "Africa",
+"subregion": "Northern Africa"
+},
+"TUR": {
+"bbox": [
+26.043,
+35.822,
+44.794,
+42.141
+],
+"centroid": [
+38.48,
+36.604
+],
+"fips": [
+"TU"
+],
+"iso2": "TR",
+"iso3": "TUR",
+"name": "Turkey",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"TWN": {
+"bbox": [
+120.106,
+21.971,
+121.951,
+25.295
+],
+"centroid": [
+23.861,
+121.105
+],
+"fips": [
+"TW"
+],
+"iso2": "TW",
+"iso3": "TWN",
+"name": "Taiwan",
+"region": "",
+"subregion": ""
+},
+"TZA": {
+"bbox": [
+29.34,
+-11.721,
+40.317,
+-0.95
+],
+"centroid": [
+-6.515,
+34.343
+],
+"fips": [
+"TZ"
+],
+"iso2": "TZ",
+"iso3": "TZA",
+"name": "United Republic of Tanzania",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"UGA": {
+"bbox": [
+29.579,
+-1.443,
+35.036,
+4.25
+],
+"centroid": [
+1.256,
+31.917
+],
+"fips": [
+"UG"
+],
+"iso2": "UG",
+"iso3": "UGA",
+"name": "Uganda",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"UKR": {
+"bbox": [
+22.086,
+44.361,
+40.081,
+52.335
+],
+"centroid": [
+48.464,
+30.651
+],
+"fips": [
+"UP"
+],
+"iso2": "UA",
+"iso3": "UKR",
+"name": "Ukraine",
+"region": "Europe",
+"subregion": "Eastern Europe"
+},
+"URY": {
+"bbox": [
+-58.427,
+-34.953,
+-53.21,
+-30.11
+],
+"centroid": [
+-32.698,
+-56.139
+],
+"fips": [
+"UY"
+],
+"iso2": "UY",
+"iso3": "URY",
+"name": "Uruguay",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"USA": {
+"bbox": [
+-171.791,
+18.916,
+-66.965,
+71.358
+],
+"centroid": [
+38.276,
+-90.245
+],
+"fips": [
+"US"
+],
+"iso2": "US",
+"iso3": "USA",
+"name": "United States of America",
+"region": "Americas",
+"subregion": "Northern America"
+},
+"UZB": {
+"bbox": [
+55.929,
+37.145,
+73.055,
+45.587
+],
+"centroid": [
+41.08,
+65.485
+],
+"fips": [
+"UZ"
+],
+"iso2": "UZ",
+"iso3": "UZB",
+"name": "Uzbekistan",
+"region": "Asia",
+"subregion": "Central Asia"
+},
+"VEN": {
+"bbox": [
+-73.305,
+0.724,
+-59.758,
+12.162
+],
+"centroid": [
+7.285,
+-66.967
+],
+"fips": [
+"VE"
+],
+"iso2": "VE",
+"iso3": "VEN",
+"name": "Venezuela",
+"region": "Americas",
+"subregion": "Latin America and the Caribbean"
+},
+"VNM": {
+"bbox": [
+102.17,
+8.6,
+109.335,
+23.352
+],
+"centroid": [
+16.957,
+106.023
+],
+"fips": [
+"VM"
+],
+"iso2": "VN",
+"iso3": "VNM",
+"name": "Vietnam",
+"region": "Asia",
+"subregion": "South-eastern Asia"
+},
+"VUT": {
+"bbox": [
+166.629,
+-16.598,
+167.845,
+-14.626
+],
+"centroid": [
+-15.273,
+166.937
+],
+"fips": [
+"NH"
+],
+"iso2": "VU",
+"iso3": "VUT",
+"name": "Vanuatu",
+"region": "Oceania",
+"subregion": "Melanesia"
+},
+"YEM": {
+"bbox": [
+42.605,
+12.586,
+53.109,
+19.0
+],
+"centroid": [
+15.459,
+46.497
+],
+"fips": [
+"YM"
+],
+"iso2": "YE",
+"iso3": "YEM",
+"name": "Yemen",
+"region": "Asia",
+"subregion": "Western Asia"
+},
+"ZAF": {
+"bbox": [
+16.345,
+-34.819,
+32.83,
+-22.091
+],
+"centroid": [
+-28.612,
+24.905
+],
+"fips": [
+"SF"
+],
+"iso2": "ZA",
+"iso3": "ZAF",
+"name": "South Africa",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"ZMB": {
+"bbox": [
+21.888,
+-17.961,
+33.486,
+-8.238
+],
+"centroid": [
+-12.849,
+28.011
+],
+"fips": [
+"ZA"
+],
+"iso2": "ZM",
+"iso3": "ZMB",
+"name": "Zambia",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+},
+"ZWE": {
+"bbox": [
+25.264,
+-22.272,
+32.85,
+-15.508
+],
+"centroid": [
+-18.87,
+29.659
+],
+"fips": [
+"ZI"
+],
+"iso2": "ZW",
+"iso3": "ZWE",
+"name": "Zimbabwe",
+"region": "Africa",
+"subregion": "Sub-Saharan Africa"
+}
+},
+"fsi_2023": {
+"AFG": 106.6,
+"AGO": 86.9,
+"ALB": 56.8,
+"ARE": 37.0,
+"ARG": 46.4,
+"ARM": 67.5,
+"ATG": 53.8,
+"AUS": 22.0,
+"AUT": 24.4,
+"AZE": 72.7,
+"BDI": 94.2,
+"BEL": 31.4,
+"BEN": 73.3,
+"BFA": 94.0,
+"BGD": 85.2,
+"BGR": 51.8,
+"BHR": 65.1,
+"BHS": 49.2,
+"BIH": 72.3,
+"BLR": 69.9,
+"BLZ": 59.8,
+"BOL": 70.7,
+"BRA": 74.5,
+"BRB": 45.4,
+"BRN": 54.7,
+"BTN": 66.4,
+"BWA": 55.3,
+"CAF": 105.7,
+"CAN": 18.9,
+"CHE": 17.8,
+"CHL": 42.2,
+"CHN": 65.1,
+"CIV": 87.1,
+"CMR": 94.0,
+"COD": 107.2,
+"COG": 90.7,
+"COL": 78.1,
+"COM": 82.2,
+"CPV": 60.1,
+"CRI": 40.4,
+"CUB": 59.5,
+"CYP": 57.0,
+"CZE": 40.2,
+"DEU": 24.6,
+"DJI": 82.2,
+"DNK": 17.9,
+"DOM": 60.8,
+"DZA": 70.0,
+"ECU": 69.4,
+"EGY": 81.6,
+"ERI": 94.5,
+"ESP": 43.5,
+"EST": 38.6,
+"ETH": 100.4,
+"FIN": 16.0,
+"FJI": 70.2,
+"FRA": 28.8,
+"FSM": 69.3,
+"GAB": 65.5,
+"GBR": 41.9,
+"GEO": 71.9,
+"GHA": 62.3,
+"GIN": 98.5,
+"GMB": 76.1,
+"GNB": 89.9,
+"GNQ": 84.4,
+"GRC": 55.1,
+"GRD": 53.7,
+"GTM": 77.3,
+"GUY": 61.6,
+"HND": 79.6,
+"HRV": 48.7,
+"HTI": 102.9,
+"HUN": 48.8,
+"IDN": 65.6,
+"IND": 74.1,
+"IRL": 19.5,
+"IRN": 85.4,
+"IRQ": 91.4,
+"ISL": 15.7,
+"ISR": 44.1,
+"ITA": 42.6,
+"JAM": 61.9,
+"JOR": 75.7,
+"JPN": 30.5,
+"KAZ": 60.6,
+"KEN": 87.8,
+"KGZ": 75.6,
+"KHM": 80.3,
+"KOR": 31.5,
+"KWT": 51.2,
+"LAO": 74.7,
+"LBN": 91.8,
+"LBR": 88.9,
+"LBY": 96.1,
+"LKA": 90.3,
+"LSO": 76.3,
+"LTU": 39.4,
+"LUX": 19.5,
+"LVA": 43.3,
+"MAR": 68.2,
+"MDA": 67.4,
+"MDG": 81.7,
+"MDV": 62.9,
+"MEX": 69.8,
+"MKD": 60.3,
+"MLI": 99.5,
+"MLT": 33.0,
+"MMR": 100.2,
+"MNE": 58.0,
+"MNG": 51.3,
+"MOZ": 94.0,
+"MRT": 87.0,
+"MUS": 38.0,
+"MWI": 83.2,
+"MYS": 55.0,
+"NAM": 60.3,
+"NER": 93.4,
+"NGA": 98.0,
+"NIC": 77.7,
+"NLD": 21.0,
+"NOR": 14.5,
+"NPL": 80.2,
+"NZL": 16.7,
+"OMN": 48.7,
+"PAK": 89.9,
+"PAN": 48.7,
+"PER": 73.1,
+"PHL": 77.8,
+"PNG": 78.1,
+"POL": 45.2,
+"PRK": 87.0,
+"PRT": 25.7,
+"PRY": 63.7,
+"PSE": 87.9,
+"QAT": 40.5,
+"ROU": 53.0,
+"RUS": 80.7,
+"RWA": 82.3,
+"SAU": 65.3,
+"SDN": 106.2,
+"SEN": 71.5,
+"SGP": 25.5,
+"SLB": 79.6,
+"SLE": 81.4,
+"SLV": 69.3,
+"SOM": 111.9,
+"SRB": 67.9,
+"SSD": 108.5,
+"STP": 69.7,
+"SUR": 59.7,
+"SVK": 37.8,
+"SVN": 27.3,
+"SWE": 20.6,
+"SWZ": 79.1,
+"SYC": 53.3,
+"SYR": 107.1,
+"TCD": 104.6,
+"TGO": 82.1,
+"THA": 68.0,
+"TJK": 74.2,
+"TKM": 64.5,
+"TLS": 77.5,
+"TTO": 52.9,
+"TUN": 66.4,
+"TUR": 81.2,
+"TZA": 76.6,
+"UGA": 91.5,
+"UKR": 95.9,
+"URY": 34.4,
+"USA": 45.3,
+"UZB": 66.8,
+"VEN": 90.5,
+"VNM": 58.3,
+"WSM": 65.1,
+"YEM": 108.9,
+"ZAF": 72.0,
+"ZMB": 81.8,
+"ZWE": 96.9
+}
+}

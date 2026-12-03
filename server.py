@@ -18,6 +18,7 @@ from email.utils import parsedate_to_datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 import social
+import risk
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -918,6 +919,23 @@ class Handler(SimpleHTTPRequestHandler):
             shown = [dict(e, archive=e["published"] < cutoff_iso) for e in (allv if archive else fresh)]
             return self.send_json({"events": shown, "impact": impact_summary(fresh), "window_hours": MAX_AGE_HOURS,
                                    "archived_count": len(allv) - len(fresh), "server_time": now_iso()})
+        if path == "/api/risk":
+            hz = urllib.parse.parse_qs(parsed.query).get("h", ["short"])[0]
+            return self.send_json(risk.payload(hz))
+        if path == "/api/risk/country":
+            c = risk.country(urllib.parse.parse_qs(parsed.query).get("iso3", [""])[0])
+            return self.send_json(c) if c else self.send_json({"error": "unknown country"}, 404)
+        if path == "/api/risk/config":
+            return self.send_json(risk.config())
+        if path == "/api/risk/history":
+            body = risk.history_text().encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.send_header("Content-Disposition", "attachment; filename=risk_history.jsonl")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/api/markets":
             with lock: m = state["markets"]
             return self.send_json(m or {"quotes": [], "source": "loading"})
@@ -947,6 +965,12 @@ def main():
     if not OFFLINE:
         threading.Thread(target=loop, args=(refresh_news, NEWS_EVERY, "news"), daemon=True).start()
     threading.Thread(target=loop, args=(refresh_markets, MARKET_EVERY, "markets"), daemon=True).start()
+    if not OFFLINE and os.environ.get("RISK_ENABLED", "1") != "0":
+        def _fresh_events():
+            cut = window_cutoff().isoformat()
+            with lock: return [e for e in state["events"].values() if e["published"] >= cut]
+        risk.start(events=_fresh_events, llm_chat=llm_chat, llm_enabled=bool(LLM_KEY), gnews=gnews,
+                   parse_rss=parse_rss, log_err=log_err)
     ai = f"on, {LLM_PROVIDER} / {LLM_MODEL}" if LLM_KEY else "off, keyword fallback"
     print(f"Recency window: {MAX_AGE_HOURS} h; Bluesky: {'on' if BSKY_ENABLED else 'off'}"
           f"{' (app-password search)' if BSKY_HANDLE and BSKY_APP_PASSWORD else ' (public author feeds; search if unblocked)'}; "

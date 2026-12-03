@@ -27,6 +27,8 @@
         <label><input type="checkbox" data-layer="chokepoint" checked><i class="dot chokepoint"></i>Chokepoints</label>
         <label><input type="checkbox" data-layer="region" checked><i class="dot region"></i>Reported deployment areas</label>
         <label><input type="checkbox" data-layer="aircraft" checked><i class="dot aircraft"></i>Aircraft sightings</label>
+        <label title="Experimental per-country conflict-risk estimate from free public data. Not a prediction."><input type="checkbox" id="riskToggle"><i class="dot risk"></i>Conflict risk (experimental)</label>
+        <select id="riskHz" title="Risk horizon"><option value="short">1-7 days</option><option value="long">1-6 months</option></select>
         <label title="Count Bluesky (and Reddit, if configured) posts in the map markers and feed"><input type="checkbox" id="showSocial" checked><i class="dot social"></i>Social posts (unverified)</label>
       </div>
     </div>
@@ -34,7 +36,7 @@
   <aside>
     <nav class="tabs">
       <button data-tab="place" class="active">Place</button><button data-tab="feed">Event feed</button>
-      <button data-tab="markets">Markets</button><button data-tab="about">About</button>
+      <button data-tab="markets">Markets</button><button data-tab="risk">Risk</button><button data-tab="about">About</button>
     </nav>
     <div id="tab-place" class="tab active"></div>
     <div id="tab-feed" class="tab">
@@ -67,6 +69,7 @@
       <div id="feed"></div>
     </div>
     <div id="tab-markets" class="tab"></div>
+    <div id="tab-risk" class="tab"></div>
     <div id="tab-about" class="tab">
       <h3>What this is</h3>
       <p>A personal, educational dashboard that collects <b>public news reporting</b> about US military deployments, defense deals, and published prototype, experimental or unidentified aircraft sightings. It pins each story to a <b>region, chokepoint, publicly known base or public test-area</b>, and estimates how it could move oil prices and US defense or aerospace stocks.</p>
@@ -81,6 +84,23 @@
       <h3>How tagging works</h3>
       <p>With a <code>GEMINI_API_KEY</code> (preferred) or <code>OPENAI_API_KEY</code> set, an LLM writes a two-sentence summary, an impact tag, and—for aircraft stories—likely public tickers. Without a key, a keyword model tags it: supply-risk words (Hormuz, tanker, blockade…) push oil ↑, de-escalation words push oil ↓, contract/interceptor/arms-sale or flight-test words push defense ↑. Aircraft stories also get a prototype / experimental / unidentified class and conservative ticker tags (for example NOC for B-21, BA/LMT for F-47/NGAD, RTX for HACM/AMRAAM, KTOS and AVAV as public drone comparables when the prime is private). Keyword tags are always low or medium confidence.</p>
       <p>The impact strip sums the last 72 hours of tags per region (+1/−1, weighted ×1/×2/×3 by confidence) so you can compare the news signal with what prices actually did.</p>
+      <h3 id="risk-method">Conflict risk layer (experimental): methodology</h3>
+      <p><b>This is an experimental estimate built from free public data, not a prediction.</b> It shows where several independent signals are unusual at the same time. It has not been backtested yet, and it should not be used for safety, travel or investment decisions.</p>
+      <p><b>1. Signals become z-scores.</b> Each signal is compared with the country's own recent baseline: <code>z = (x − mean<sub>baseline</sub>) / sd<sub>baseline</sub></code>, clipped to ±3. Baselines are 30 days for news-derived counts, 14 days for GPS jamming, about 6 days for fire hotspots, 30 days for internet outages and 90 days for sanctions and markets. Static baselines (Fragile States Index, displacement, resource disputes, arms imports) are compared with all countries instead.</p>
+      <p><b>2. Six components.</b> Each component is the weighted mean of the signals it has: <code>C<sub>c</sub> = Σ<sub>s</sub> w<sub>s</sub> z<sub>s</sub> / Σ<sub>s</sub> w<sub>s</sub></code>.</p>
+      <ul>
+        <li><b>M, Movement:</b> force-posture reports (GDELT CAMEO 15), NASA FIRMS fire hotspots, GPSJam GPS interference, and mentions in this tracker's military and aircraft feed.</li>
+        <li><b>S, Society:</b> IODA internet outages, protests (GDELT CAMEO 14), Gemini-scored hostile or dehumanising tone, and UNHCR displacement.</li>
+        <li><b>D, Diplomacy:</b> US travel-advisory level, level changes, ordered or authorised embassy departures, OFAC designations, threats and reduced relations (CAMEO 13 and 16), Gemini-flagged exercises, deployments and arms deals, and SIPRI top-10 arms importers.</li>
+        <li><b>E, Economics:</b> regional defense-stock basket minus SPY (weighted by regional exposure), Brent (weighted by oil and chokepoint exposure), gold, the local currency against USD, and the FAO Food Price Index scaled by fragility.</li>
+        <li><b>N, News:</b> news-volume spike (today vs the 30-day average) and the GDELT Goldstein tone trend.</li>
+        <li><b>H, History &amp; baseline:</b> material-conflict trend and level (GDELT QuadClass 4), Fragile States Index 2023, static resource-dispute weight, and drought (Open-Meteo 90-day rainfall vs the prior 10 years).</li>
+      </ul>
+      <p><b>3. Risk and score.</b> <code>R = (W<sub>M</sub>M + W<sub>S</sub>S + W<sub>D</sub>D + W<sub>E</sub>E + W<sub>N</sub>N + W<sub>H</sub>H) / ΣW<sub>available</sub></code>, then <code>Score = 100 / (1 + e<sup>−(k·R − b)</sup>)</code>.</p>
+      <p>Short term (1-7 days): W = M 0.20, S 0.20, D 0.25, E 0.10, N 0.15, H 0.10; k = 1.5, b = 1.5. Internet outages (×2), advisory changes (×3) and embassy departures (×3) carry the heaviest signal weights.<br>
+      Long term (1-6 months): W = M 0.10, S 0.15, D 0.15, E 0.15, N 0.05, H 0.40; k = 1.5, b = 1.0. Fragility (×1.5), violence level (×1.5), drought, food prices, currency and displacement weigh more.</p>
+      <p>Missing signals and components are left out and the remaining weights renormalised. A country is shaded only with at least 4 signals covering 45% of the weight. All weights are in <a href="/api/risk/config" target="_blank">one config file</a>, and a daily history of every z-score is kept (<a href="/api/risk/history">download</a>) so the weights can later be relearned by logistic regression against real events.</p>
+      <p>Not used yet: FAA NOTAM airspace closures, AISStream ship tracking, Cloudflare Radar, ACLED and UCDP (each needs a free key or token), and Google Trends (blocks cloud servers).</p>
       <h3>Scope &amp; limits</h3>
       <ul>
         <li>Region-level or public-airfield only. Map markers are region centres, chokepoints, well-known public bases and public test areas, never unit positions or classified-site pinpoints.</li>
@@ -93,5 +113,6 @@
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="app.js"></script>
+<script src="risk.js"></script>
 </body>
 </html>

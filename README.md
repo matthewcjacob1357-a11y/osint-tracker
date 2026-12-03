@@ -83,3 +83,19 @@ Inspired by open-source dashboards such as
 [koala73/worldmonitor](https://github.com/koala73/worldmonitor) (AGPL-3.0) and
 [nikankad/situation-monitor](https://github.com/nikankad/situation-monitor) (MIT). No code was
 copied from them; this app is a small standalone build.
+
+## Conflict Risk layer (experimental)
+
+**An experimental estimate from free public data, not a prediction.** Tick "Conflict risk (experimental)" on the map
+(or open `/#risk=1`, `/#risk=long&iso3=UKR`) to shade countries 0-100 and click one for its score, top signals and a
+one-line Gemini explanation. The Risk tab ranks countries; About explains the formula.
+
+* Code: `risk.py`. All weights: `data/risk_config.json`. Static tables: `data/risk_countries.json`
+  (built by `tools/build_risk_static.py`), country shapes: `static/world.geo.json`.
+* Free keyless sources: GDELT 2.0 events, US State Dept travel advisories, IODA, OFAC recent actions, Yahoo Finance
+  (defense baskets, Brent, gold, FX), UNHCR, FAO Food Price Index, Open-Meteo (drought), NASA FIRMS public 7-day CSV,
+  GPSJam (needs the optional `h3` package), this tracker's own feed, and Gemini (only if `GEMINI_API_KEY` is set).
+* API: `/api/risk?h=short|long`, `/api/risk/country?iso3=UKR`, `/api/risk/config`, `/api/risk/history` (daily JSONL
+  of every signal z-score and score, for a later logistic-regression backtest).
+* After a restart the app backfills 30 days of GDELT (4 files a day, about 11 MB) so the baselines exist again.
+  Set `RISK_ENABLED=0` to turn the layer off.

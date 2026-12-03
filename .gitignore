@@ -3,3 +3,6 @@ data/cache.json
 __pycache__/
 *.pyc
 .DS_Store
+data/risk_state.json
+data/risk_state.json.tmp
+data/risk_history.jsonl
