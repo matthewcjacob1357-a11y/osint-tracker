@@ -234,7 +234,7 @@ def cloudflare(R):
     for iso3 in R.COUNTRIES:
         dd = daily.get(iso3, [0.0] * 30)
         base = [sum(dd[i:i + 3]) for i in range(3, 28, 3)]
-        res[iso3] = {"z": R._z_own(sum(dd[0:3]), base, 1.0), "recent": sum(dd[0:3])}
+        res[iso3] = {"z": R._z_own(sum(dd[0:3]), base, 1.0), "recent": sum(dd[0:3]), "n30": sum(dd)}
     with R.lock: R.RS["raw"]["cloudflare"] = res
     R._status("cloudflare", True, n=len(anns), note="Radar outage annotations, 30 days")
 
@@ -283,7 +283,9 @@ def signals(R, sig):
     raw = R.RS["raw"]
     for k, v in raw.get("acled", {}).items(): sig[k]["acled_events"] = v["z"]
     for k, v in raw.get("ucdp", {}).items(): sig[k]["ucdp_deaths"] = v["z"]
-    for k, v in raw.get("cloudflare", {}).items(): sig[k]["cf_outages"] = v["z"]
+    # Radar annotations are sparse and curated; countries with none in 30 days are left out so a flat 0 does not dilute their score
+    for k, v in raw.get("cloudflare", {}).items():
+        if v.get("n30"): sig[k]["cf_outages"] = v["z"]
     for k, v in raw.get("notam", {}).items(): sig[k]["notam_restrictions"] = v["z"]
 
 def skipped():

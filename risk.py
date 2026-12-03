@@ -718,8 +718,8 @@ def start(**deps):
     # optional keyed sources switch on automatically when their env vars exist
     if risk_keyed.enabled("firms_keyed"):
         SLOW[:] = [(n, risk_keyed.firms_keyed) if n == "firms" else (n, f) for n, f in SLOW]
-    for name, fn in risk_keyed.active_jobs():
-        SLOW.append((name, fn)); CFG["refresh_minutes"].setdefault(name, risk_keyed.MINUTES[name])
+    for name, fn in reversed(risk_keyed.active_jobs()):  # quick keyed jobs first so they are not stuck behind the long FIRMS sweep
+        SLOW.insert(0, (name, fn)); CFG["refresh_minutes"].setdefault(name, risk_keyed.MINUTES[name])
     global JOBS
     JOBS = FAST + SLOW
     threading.Thread(target=_loop, daemon=True).start()
