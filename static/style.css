@@ -139,3 +139,7 @@ body.fullmap header,body.fullmap aside,body.fullmap .map-ctl,body.fullmap .edget
 .lt-item{border-top:1px solid var(--line);padding:6px 0}.lt-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.lt-title{font-weight:600;margin:4px 0 2px}
 .lt-sum{color:var(--muted)}.lt-foot{font-size:11px;color:var(--muted);margin-top:3px}.lt-foot a{color:var(--accent)}.lt-approx{color:var(--amber)}
 .lt-note{font-size:10.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:5px;margin-top:4px}
+
+.orig-tog{margin:4px 0;font-size:11.5px}.orig-tog summary{cursor:pointer;color:var(--accent);list-style:none;display:inline-block;border:1px solid var(--line2);padding:1px 7px}
+.orig-tog summary::-webkit-details-marker{display:none}.orig-tog[open] summary{color:var(--text)}
+.orig-tog .orig{margin:5px 0 3px;padding:5px 8px;border-left:2px solid #7fd0c9;background:rgba(127,208,201,.06);white-space:pre-wrap;opacity:1}

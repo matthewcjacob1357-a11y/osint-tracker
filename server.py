@@ -20,6 +20,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import social
 import risk
 import lowtrust
+import translate
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -787,8 +788,32 @@ def refresh_news():
         state["status"]["news_last"] = now_iso()
         state["status"]["news_added_last"] = added
         state["status"]["sources"]["news_feeds"] = {"ok": feeds_ok, "failed": feeds_fail}
+    try: translate_main()
+    except Exception as e: log_err(f"translate_main: {str(e)[:100]}")
     save_cache()
     print(f"[news] {len(raw_items)} news + {len(social_items)} social raw items, {added} new events, {imgs} image checks", flush=True)
+
+def translate_main():
+    """Show every non-English story in English (display only; tagging already ran on the original text)."""
+    with lock:
+        todo = []
+        for k, e in state["events"].items():
+            if e.get("tr_checked") or e.get("seed"): continue
+            if translate.detect(e["title"] + " " + (e.get("summary") or "")) == "en":
+                e["tr_checked"] = True; continue
+            todo.append({"key": k, "title": e["title"], "summary": e.get("summary") or "", "lang": "xx"})
+    if not todo: return
+    res = translate.translate_many(todo, budget_s=150)
+    with lock:
+        for k, r in res.items():
+            e = state["events"].get(k)
+            if not e: continue
+            e["tr_checked"] = True
+            if r["engine"] == "none": continue
+            e["original"] = {"title": e["title"], "text": e.get("summary") or ""}
+            e["title"] = r["title"]; e["summary"] = r["summary"] if r["summary"] != r["title"] else ""
+            e["translation"] = {"lang": r["lang"], "engine": r["engine"], "label": translate.label(r["engine"])}
+    print(f"[translate] {sum(1 for r in res.values() if r['engine'] != 'none')} main-feed items translated", flush=True)
 
 def load_seed():
     for s in json.load(open(os.path.join(DATA, "seed_events.json"))):
@@ -987,6 +1012,7 @@ class Handler(SimpleHTTPRequestHandler):
                 s = dict(state["status"], sources=dict(state["status"]["sources"]))
             fresh = [e for e in evs if e["published"] >= cutoff_iso]
             soc_ev = [e for e in fresh if e.get("social")]
+            s["translation"] = translate.stats()
             s.update(event_count=len(fresh), archived_count=len(evs) - len(fresh), social_count=len(soc_ev),
                      social_by_label={l: sum(1 for e in soc_ev if (e.get("verification") or {}).get("label") == l)
                                       for l in ("likely_credible", "unverified", "likely_fake")},
@@ -1004,6 +1030,7 @@ class Handler(SimpleHTTPRequestHandler):
 def main():
     load_seed()
     load_cache()
+    translate.start(llm_chat=llm_chat, llm_enabled=bool(LLM_KEY))
     if not OFFLINE:
         threading.Thread(target=loop, args=(refresh_news, NEWS_EVERY, "news"), daemon=True).start()
     threading.Thread(target=loop, args=(refresh_markets, MARKET_EVERY, "markets"), daemon=True).start()

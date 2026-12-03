@@ -7,3 +7,4 @@ data/risk_state.json
 data/risk_state.json.tmp
 data/risk_history.jsonl
 data/lowtrust_cache.json
+data/translate_cache.json

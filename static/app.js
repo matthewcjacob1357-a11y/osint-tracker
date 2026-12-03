@@ -66,9 +66,9 @@ function lowPopup(g) {
   const place = [...new Set(g.map((e) => e.geo.name))].slice(0, 3).join(" · ");
   const rows = g.slice(0, 6).map((e) => {
     const lt = e.lowtrust, v = e.verification || { label: "unverified" }, a = AUTH[v.label] || AUTH.unverified;
-    return `<div class="lt-item"><div class="lt-meta"><b>${esc(e.source)}</b> <span class="tag">${esc(lt.platform)}</span> <span class="tag tier-${esc(lt.tier)}">Tier ${esc(lt.tier)}</span> <span class="tag auth-${a[0]}">${esc(a[1])}</span>${lt.lang !== "en" ? ` <span class="tag lang">${lt.lang.toUpperCase()}${lt.translated ? " → EN" : " · original"}</span>` : ""}</div>
+    return `<div class="lt-item"><div class="lt-meta"><b>${esc(e.source)}</b> <span class="tag">${esc(lt.platform)}</span> <span class="tag tier-${esc(lt.tier)}">Tier ${esc(lt.tier)}</span> <span class="tag auth-${a[0]}">${esc(a[1])}</span>${trTag(e)}</div>
       <div class="lt-title">${esc(e.title)}</div>${e.summary && e.summary !== e.title ? `<div class="lt-sum">${esc(e.summary)}</div>` : ""}
-      <div class="lt-foot"><span title="${esc(new Date(e.published).toLocaleString())}">${timeAgo(e.published)}</span> · ${e.geo.approx ? `<span class="lt-approx" title="Only a country or region could be identified">≈ approximate: ${esc(e.geo.precision)}-level</span>` : esc(e.geo.name)} · <a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></div></div>`;
+      ${origHtml(e)}<div class="lt-foot"><span title="${esc(new Date(e.published).toLocaleString())}">${timeAgo(e.published)}</span> · ${e.geo.approx ? `<span class="lt-approx" title="Only a country or region could be identified">≈ approximate: ${esc(e.geo.precision)}-level</span>` : esc(e.geo.name)} · <a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></div></div>`;
   }).join("");
   return `<div class="lt-pop"><div class="lt-head">${g.length} unverified low-trust report${g.length > 1 ? "s" : ""} · ${esc(place)}</div>${rows}${g.length > 6 ? `<div class="muted">+${g.length - 6} more: zoom in or open the feed</div>` : ""}<div class="lt-note">Location is read from place names in the text, not from the source. Not counted toward market impact.</div></div>`;
 }
@@ -121,10 +121,20 @@ function tagHtml(e) {
   const tick = (e.tickers || []).map((tk) => `<span class="tag ${tk.dir}" title="${esc(tk.note || tk.name)}">${esc(tk.symbol)} ${ARROW[tk.dir] || "→"}</span>`).join("");
   return `<div class="tags">${t("oil", "Oil")}${t("defense", "Defense")}<span class="tag">${esc(e.asset_type)}</span>${cls}${e.regions.map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</div>${tick ? `<div class="tickers">${tick}</div>` : ""}`;
 }
+const trTag = (e) => {
+  const t = e.translation, lt = e.lowtrust;
+  if (t) return `<span class="tag lang" title="Machine-translated to English by ${esc(t.label)}. Machine translation can be wrong.">${esc(String(t.lang).toUpperCase())} → EN</span>`;
+  if (lt && lt.lang !== "en") return `<span class="tag lang" title="Waiting for translation; showing the original">${lt.lang === "xx" ? "?" : esc(lt.lang.toUpperCase())} · translating</span>`;
+  return "";
+};
+const origHtml = (e) => {
+  const o = e.original, t = e.translation; if (!o || !(o.title || o.text)) return "";
+  return `<details class="orig-tog"><summary>Show original</summary><div class="orig" lang="${esc(t ? t.lang : "")}">${o.title ? `<b>${esc(o.title)}</b>` : ""}${o.text && o.text !== o.title ? `<div>${esc(o.text)}</div>` : ""}</div>${t ? `<div class="muted">Translated by ${esc(t.label)} · machine translation, may be inaccurate.</div>` : ""}</details>`;
+};
 const LANG = { ru: "Russian", uk: "Ukrainian", ar: "Arabic", en: "English" };
 function lowHtml(e) {
   const v = e.verification || { label: "unverified", reasons: [] }, lt = e.lowtrust;
-  const orig = lt.original ? `<li><b>Original (${esc(LANG[lt.lang] || lt.lang)}):</b> <span class="orig" lang="${esc(lt.lang)}">${esc(lt.original)}</span></li>` : "";
+  const orig = "";
   return `<details class="auth ${(AUTH[v.label] || AUTH.unverified)[0]}"><summary>Source & verification · ${esc((AUTH[v.label] || AUTH.unverified)[1])}</summary>
     <ul>${(v.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("")}${orig}</ul>
     <p class="muted">Lean: ${esc(lt.lean)}. Low-trust sources are <b>never counted toward market impact or the risk index</b>. “Likely credible” only means mainstream outlets in this app reported a matching story, not that this source's framing is right. Open the source and compare outlets.</p></details>`;
@@ -148,11 +158,12 @@ function eventHtml(e, showPlaces = true) {
   const plat = (e.social && e.social.platform) || (e.source_class || "Social").replace(/^Social · /, "") || "social";
   const soc = e.social ? `<span class="tag social" title="User-generated post, not verified reporting">Social · ${esc(plat)}</span>${e.verification ? `<span class="tag auth-${(AUTH[e.verification.label] || AUTH.unverified)[0]}">${esc((AUTH[e.verification.label] || AUTH.unverified)[1])}</span>` : ""}` : "";
   const lt = e.lowtrust;
-  const low = lt ? `<span class="tag low" title="${esc(lt.lean)}">Low-trust · ${esc(lt.category)}</span><span class="tag tier-${esc(lt.tier)}" title="${{ C: "credible but biased", D: "propaganda or partisan", E: "rumor-prone" }[lt.tier]}">Tier ${esc(lt.tier)}</span><span class="tag">${esc(lt.platform)}</span>${e.verification ? `<span class="tag auth-${(AUTH[e.verification.label] || AUTH.unverified)[0]}">${esc((AUTH[e.verification.label] || AUTH.unverified)[1])}</span>` : ""}${lt.lang !== "en" ? `<span class="tag lang" title="${lt.translated ? "Machine-translated to English; original text in the details" : "Not translated yet (translation quota); showing the original"}">${lt.lang.toUpperCase()}${lt.translated ? " → EN" : " · original"}</span>` : ""}` : "";
+  const low = lt ? `<span class="tag low" title="${esc(lt.lean)}">Low-trust · ${esc(lt.category)}</span><span class="tag tier-${esc(lt.tier)}" title="${{ C: "credible but biased", D: "propaganda or partisan", E: "rumor-prone" }[lt.tier]}">Tier ${esc(lt.tier)}</span><span class="tag">${esc(lt.platform)}</span>${e.verification ? `<span class="tag auth-${(AUTH[e.verification.label] || AUTH.unverified)[0]}">${esc((AUTH[e.verification.label] || AUTH.unverified)[1])}</span>` : ""}` : "";
   return `<div class="ev${e.social ? " is-social" : ""}${lt ? " is-low" : ""}${e.archive ? " archived" : ""}">
     <h4><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a></h4>
-    <div class="meta">${when}<span>· ${esc(e.source)}</span>${places ? `<span>· ${places}</span>` : ""}${e.archive ? `<span class="tag">archive</span>` : ""}${soc}${low}</div>
+    <div class="meta">${when}<span>· ${esc(e.source)}</span>${places ? `<span>· ${places}</span>` : ""}${e.archive ? `<span class="tag">archive</span>` : ""}${soc}${low}${trTag(e)}</div>
     ${e.summary && e.summary !== e.title ? `<p>${esc(e.summary)}</p>` : ""}
+    ${origHtml(e)}
     ${tagHtml(e)}
     <p class="why">Why: ${esc(e.reasoning)} <i>(${esc(e.tagger || "")})</i></p>
     ${authHtml(e)}

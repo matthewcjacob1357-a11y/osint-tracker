@@ -20,6 +20,7 @@ from html import unescape
 
 import social
 import lowgeo
+import translate
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -67,13 +68,8 @@ def clean(t):
     return re.sub(r"[ \t\r\f\v]+", " ", re.sub(r"\n\s*\n+", "\n", t)).strip()
 
 def detect_lang(text, hint="en"):
-    letters = [c for c in text if c.isalpha()]
-    if not letters: return hint
-    cyr = sum(1 for c in letters if "\u0400" <= c <= "\u04ff")
-    if cyr / len(letters) > 0.4:
-        return "uk" if re.search(r"[іїєґІЇЄҐ]", text) else "ru"
-    if sum(1 for c in letters if "\u0600" <= c <= "\u06ff") / len(letters) > 0.4: return "ar"
-    return "en"
+    """'en' for English, an ISO code for clear scripts, 'xx' for Latin-script text that is probably not English."""
+    return translate.detect(text, hint)
 
 def _get(url, timeout=25):
     req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept": "*/*", "Accept-Language": "en,ru;q=0.5"})
@@ -207,7 +203,9 @@ def _neutral():
 def build_event(raw, s, ai=None):
     """Build the stored event. `ai` is the Gemini row or None (untranslated)."""
     text = raw["desc"] or raw["title"]
-    lang = (ai or {}).get("lang") if (ai or {}).get("lang") in ("en", "ru", "uk") else detect_lang(text, s.get("lang", "en"))
+    alang = str((ai or {}).get("lang") or "").lower()[:2]
+    lang = alang if re.fullmatch(r"[a-z]{2}", alang) and alang != "ot" else detect_lang(text, s.get("lang", "en"))
+    if lang != "en" and detect_lang(text, s.get("lang", "en")) == "en" and not (ai or {}).get("title_en"): lang = "en"
     translated = bool(ai and ai.get("title_en") and lang != "en")
     title = (ai or {}).get("title_en") or raw["title"]
     summary = (ai or {}).get("summary_en") or ("" if lang != "en" else raw["desc"][:400])
@@ -221,12 +219,15 @@ def build_event(raw, s, ai=None):
         "regions": sorted({_deps["region_of"][p] for p in pois if p in _deps["region_of"]}),
         "oil": _neutral(), "defense": _neutral(), "tickers": [], "category": "posture", "sighting_class": None,
         "reasoning": "Low-trust source: never counted toward market impact. Open the original and compare outlets.",
-        "tagger": "gemini" if ai else "none (untranslated)" if lang in ("ru", "uk") else "keywords",
+        "tagger": "gemini" if ai else "keywords",
         "market_counted": False, "source_class": "Low-trust · " + s["category"],
         "lowtrust": {"source_id": s["id"], "category": s["category"], "tier": s["tier"], "lean": s["lean"], "lang": lang,
                      "translated": translated, "ai_done": bool(ai), "platform": {"rss": "RSS", "telegram": "Telegram", "bluesky": "Bluesky", "bot": "Telegram"}[s["kind"]],
                      "original": raw["desc"][:700] if lang != "en" else "", "link": s["link"], "media": bool(raw.get("media"))},
     }
+    if lang != "en":
+        ev["original"] = {"title": raw["title"], "text": raw["desc"][:700]}
+        if translated: ev["translation"] = {"lang": lang, "engine": "gemini", "label": translate.label("gemini")}
     places = (ai or {}).get("places")
     places = [p for p in places if isinstance(p, dict)] if isinstance(places, list) else None
     try:
@@ -243,7 +244,7 @@ def verify(ev, trusted):
     corro = social.corroborate(shim, trusted, _deps.get("corroborate_hours", 12))
     n = corro["sources"]
     reasons = [f"{lt['category']} · tier {tier} ({TIER_TEXT[tier]}). {CAT_NOTE[lt['category']]}"]
-    if lt["lang"] in ("ru", "uk") and not lt["translated"]:
+    if lt["lang"] != "en" and not lt["translated"]:
         reasons.append("Not translated yet, so it cannot be matched against English-language outlets; treated as unverified.")
     if n:
         reasons.append(f"{n} mainstream outlet(s) in this app's feeds reported a matching story: " + ", ".join(m["source"] for m in corro["matches"][:3]) + ".")
@@ -257,6 +258,43 @@ def verify(ev, trusted):
             "checks": {"corroboration": n, "matches": corro["matches"], "source_tier": tier, "category": lt["category"]},
             "heuristic": True, "checked_at": _iso(),
             "disclaimer": "Heuristic only: low-trust sources are never treated as proof, and never move market-impact tags."}
+
+def tr_pass():
+    """Translate every stored non-English item that Gemini did not translate (keyless engines, cached, rate-limited)."""
+    with lock:
+        for ev in STATE["events"].values():   # items stored before translation metadata existed
+            lt = ev["lowtrust"]
+            if lt["lang"] != "en" and lt["translated"] and not ev.get("translation"):
+                ev["translation"] = {"lang": lt["lang"], "engine": "gemini", "label": translate.label("gemini")}
+                ev.setdefault("original", {"title": "", "text": lt.get("original") or ""})
+        todo = []
+        for ev in STATE["events"].values():
+            lt = ev["lowtrust"]
+            if lt["lang"] == "en" or lt["translated"]: continue
+            o = ev.get("original") or {}
+            todo.append({"key": ev["id"], "title": o.get("title") or ev["title"], "summary": o.get("text") or lt.get("original") or ev.get("summary") or "", "lang": lt["lang"]})
+    if not todo: return
+    res = translate.translate_many(todo, budget_s=int(os.environ.get("LOWTRUST_TRANSLATE_BUDGET_S", "200")), use_gemini=False)
+    n = 0
+    with lock:
+        for k, r in res.items():
+            ev = STATE["events"].get(k)
+            if not ev: continue
+            lt = ev["lowtrust"]; o = ev.setdefault("original", {"title": ev["title"], "text": lt.get("original") or ""})
+            if r["engine"] == "none":      # detector was wrong: the text is English
+                lt["lang"] = "en"; ev.pop("original", None); continue
+            lt["lang"] = r["lang"] if re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]+)?", r["lang"] or "") else lt["lang"]
+            ev["title"] = r["title"]; ev["summary"] = r["summary"] if r["summary"] and r["summary"] != r["title"] else ""
+            lt["translated"] = True
+            ev["translation"] = {"lang": lt["lang"], "engine": r["engine"], "label": translate.label(r["engine"])}
+            if not ev.get("geo") or ev["geo"].get("approx"):   # the English text may name places the original spelling hid (and vice versa)
+                src = next((x for x in REG if x["id"] == lt["source_id"]), {})
+                try:
+                    g = lowgeo.geocode(" . ".join(x for x in (ev["title"], ev["summary"], o.get("text"), o.get("title")) if x), None, src.get("cc"))
+                    if g and (not ev.get("geo") or not g["approx"]): ev["geo"] = g
+                except Exception: pass
+            n += 1
+    print(f"[lowtrust] translated {n} items ({sum(1 for r in res.values() if r.get('cached'))} from cache)", flush=True)
 
 def geo_backfill():
     """Geolocate stored items that predate the geocoder (text-only, free, local)."""
@@ -327,14 +365,16 @@ def cycle():
             new.append(it)
     new.sort(key=lambda i: i["published"], reverse=True)
     pending_ai = []
-    with lock:
-        retry = [dict(url=e["url"], title=e["title"], desc=e["lowtrust"]["original"] or e.get("summary") or e["title"],
-                      published=e["published"], source=e["source"], _id=e["id"], _s=next((x for x in REG + [BOT_SRC] if x["id"] == e["lowtrust"]["source_id"]), None), _retry=True)
-                 for e in STATE["events"].values() if not e["lowtrust"]["ai_done"] and e["lowtrust"]["lang"] in ("ru", "uk")]
-    retry = [r for r in retry if r["_s"]]
+    retry = []  # untranslated leftovers are handled by translate.py (keyless fallback), not by spending more Gemini quota
     for it in new:
         s = it["_s"]; text = it["desc"] or it["title"]
         lang = detect_lang(text, s.get("lang", "en"))
+        if lang not in ("en", "ru", "uk"):   # other languages: translate first, then judge relevance on the English
+            r = translate.translate_many([{"key": it["_id"], "title": it["title"], "summary": it["desc"][:600], "lang": lang}], 30, use_gemini=False).get(it["_id"])
+            if r and r["engine"] != "none":
+                text, lang = (r["title"] + " " + r["summary"]), "en"
+            elif r: lang = "en"
+            else: continue   # every engine is down right now: leave the item unseen and try again next cycle
         if not prefilter(text, lang):
             with lock: STATE["seen"][it["_id"]] = it["published"]  # irrelevant: remember, spend nothing on it
             continue
@@ -377,7 +417,7 @@ def cycle():
         if len(STATE["events"]) > MAX_ITEMS:
             for k in sorted(STATE["events"], key=lambda k: STATE["events"][k]["published"])[:len(STATE["events"]) - MAX_ITEMS]: del STATE["events"][k]
         STATE["last_cycle"] = _iso()
-    geo_backfill(); reassess(); save()
+    tr_pass(); geo_backfill(); reassess(); save()
     print(f"[lowtrust] {len(rss)} rss + {len(tg)} telegram fetched, {len(fresh_raw)} raw, {stored} stored, {len(STATE['events'])} total, "
           f"{STATE['ai']['calls']} AI calls", flush=True)
 
@@ -428,6 +468,8 @@ def payload(items=True):
                          "link": s["link"], "ok": st.get("ok"), "last": st.get("last"), "error": st.get("error"), "n": st.get("n"),
                          "subscribers": st.get("subscribers"), "retry_in_min": max(0, round((st.get("next_at", 0) - time.time()) / 60)) if st.get("next_at") else 0})
         return {"enabled": ENABLED, "experimental": True, "items": evs if items else [], "count": len(evs), "sources": srcs,
+                "non_english": sum(1 for e in evs if e["lowtrust"]["lang"] != "en"), "translated": sum(1 for e in evs if e["lowtrust"]["lang"] != "en" and e["lowtrust"]["translated"]),
+                "translation": translate.stats(),
                 "geolocated": sum(1 for e in evs if e.get("geo")), "approximate": sum(1 for e in evs if (e.get("geo") or {}).get("approx")),
                 "sources_ok": sum(1 for s in srcs if s["ok"]), "sources_total": len(srcs), "last_cycle": STATE["last_cycle"],
                 "ai": dict(STATE["ai"], enabled=bool(_deps.get("llm_enabled")), per_cycle=AI_PER_CYCLE),
