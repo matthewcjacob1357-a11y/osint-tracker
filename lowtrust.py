@@ -19,6 +19,7 @@ from datetime import datetime, timezone, timedelta
 from html import unescape
 
 import social
+import lowgeo
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -184,11 +185,12 @@ def prefilter(text, lang):
 
 AI_SYSTEM = """You process posts from LOW-TRUST sources (state media, partisan military bloggers, aggregators) for an educational
 dashboard. Posts may be in English, Russian or Ukrainian. For each post return JSON only:
-{"items":[{"id":"...","relevant":true|false,"lang":"en|ru|uk|other","title_en":"...","summary_en":"...","poi_ids":[...],"asset_type":"..."}]}
+{"items":[{"id":"...","relevant":true|false,"lang":"en|ru|uk|other","title_en":"...","summary_en":"...","poi_ids":[...],"places":[...],"asset_type":"..."}]}
 - relevant: true only if it concerns military activity, armed conflict, weapons, aircraft, naval activity or security; false for sport, culture, weather, ordinary domestic politics.
 - title_en: faithful English headline (max 150 chars). If the original is not English, translate it; do not add claims; keep attributions ("Russian MoD says...").
 - summary_en: at most 2 sentences, written as an attributed claim ("The channel claims ..."), never as established fact. No coordinates, no advice on visiting sites.
 - poi_ids: 0-3 ids from the list below that the post is clearly about (region level).
+- places: up to 2 specific places the post says the event happened at, most specific first, as [{"name":"English place name","kind":"city|region|country","country":"ISO 3166 alpha-2"}]. Use [] when the post names no clear place. Never guess a place that is not in the text.
 - asset_type: short label such as "Strike / operation", "Air defense / missiles", "Ground forces", "Maritime security", "Policy / blockade", "Arms sale", "General".
 Return one object per input id."""
 
@@ -225,6 +227,12 @@ def build_event(raw, s, ai=None):
                      "translated": translated, "ai_done": bool(ai), "platform": {"rss": "RSS", "telegram": "Telegram", "bluesky": "Bluesky", "bot": "Telegram"}[s["kind"]],
                      "original": raw["desc"][:700] if lang != "en" else "", "link": s["link"], "media": bool(raw.get("media"))},
     }
+    places = (ai or {}).get("places")
+    places = [p for p in places if isinstance(p, dict)] if isinstance(places, list) else None
+    try:
+        ev["geo"] = lowgeo.geocode(" . ".join(x for x in (title, summary, raw["desc"][:700]) if x), places, s.get("cc"))
+    except Exception as e:
+        _deps["log_err"](f"lowtrust geocode: {str(e)[:80]}"); ev["geo"] = None
     return ev
 
 # ---------------------------------------------------------------- verification (corroboration against trusted feeds)
@@ -249,6 +257,15 @@ def verify(ev, trusted):
             "checks": {"corroboration": n, "matches": corro["matches"], "source_tier": tier, "category": lt["category"]},
             "heuristic": True, "checked_at": _iso(),
             "disclaimer": "Heuristic only: low-trust sources are never treated as proof, and never move market-impact tags."}
+
+def geo_backfill():
+    """Geolocate stored items that predate the geocoder (text-only, free, local)."""
+    with lock:
+        for ev in STATE["events"].values():
+            if "geo" in ev: continue
+            s = next((x for x in REG if x["id"] == ev["lowtrust"]["source_id"]), {})
+            try: ev["geo"] = lowgeo.geocode(" . ".join(x for x in (ev["title"], ev.get("summary"), ev["lowtrust"].get("original")) if x), None, s.get("cc"))
+            except Exception: ev["geo"] = None
 
 def reassess():
     trusted = _deps["trusted_events"]()
@@ -360,7 +377,7 @@ def cycle():
         if len(STATE["events"]) > MAX_ITEMS:
             for k in sorted(STATE["events"], key=lambda k: STATE["events"][k]["published"])[:len(STATE["events"]) - MAX_ITEMS]: del STATE["events"][k]
         STATE["last_cycle"] = _iso()
-    reassess(); save()
+    geo_backfill(); reassess(); save()
     print(f"[lowtrust] {len(rss)} rss + {len(tg)} telegram fetched, {len(fresh_raw)} raw, {stored} stored, {len(STATE['events'])} total, "
           f"{STATE['ai']['calls']} AI calls", flush=True)
 
@@ -411,6 +428,7 @@ def payload(items=True):
                          "link": s["link"], "ok": st.get("ok"), "last": st.get("last"), "error": st.get("error"), "n": st.get("n"),
                          "subscribers": st.get("subscribers"), "retry_in_min": max(0, round((st.get("next_at", 0) - time.time()) / 60)) if st.get("next_at") else 0})
         return {"enabled": ENABLED, "experimental": True, "items": evs if items else [], "count": len(evs), "sources": srcs,
+                "geolocated": sum(1 for e in evs if e.get("geo")), "approximate": sum(1 for e in evs if (e.get("geo") or {}).get("approx")),
                 "sources_ok": sum(1 for s in srcs if s["ok"]), "sources_total": len(srcs), "last_cycle": STATE["last_cycle"],
                 "ai": dict(STATE["ai"], enabled=bool(_deps.get("llm_enabled")), per_cycle=AI_PER_CYCLE),
                 "excluded": ["Xinhua (RSS frozen at 2018)", "ADSBEx and Ukraine Weapons Tracker Telegram channels (spam / backup only)", "SouthFront (US/UK/EU sanctioned)", "NewsFront (US sanctioned)", "Al-Manar (US sanctioned)",

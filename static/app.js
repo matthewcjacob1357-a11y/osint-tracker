@@ -29,6 +29,51 @@ const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZ
 L.control.layers({ "Dark (Esri)": dark, "Street (OpenStreetMap)": osm }, null, { position: "bottomleft" }).addTo(map);
 Object.values(layers).forEach((l) => l.addTo(map));
 
+// ---------- low-trust map markers (dashed rings, never confused with verified events) ----------
+const lowLayer = L.layerGroup().addTo(map);
+const TIER_COL = { C: "#9fb4c7", D: "#e0a85a", E: "#e5736f" };
+let lowPred = () => true;
+const lowLegend = L.control({ position: "bottomleft" });
+lowLegend.onAdd = () => { const d = L.DomUtil.create("div", "lt-legend"); d.hidden = true; d.innerHTML = `<b>Low-trust reports</b><span><i class="lt-sw t-C"></i>C</span><span><i class="lt-sw t-D"></i>D</span><span><i class="lt-sw t-E"></i>E</span><span><i class="lt-sw approx"></i>≈ approx.</span><em>unverified location from place names</em>`; L.DomEvent.disableClickPropagation(d); return d; };
+lowLegend.addTo(map);
+let lowSig = "";
+function drawLowMarkers(pred) {
+  if (pred) lowPred = pred;
+  const leg = lowLegend.getContainer(); if (leg) leg.hidden = !SHOW_LOW;
+  if (!SHOW_LOW) { lowSig = ""; lowLayer.clearLayers(); return; }
+  const items = LOWTRUST.filter((e) => e.geo && lowPred(e) && (SHOW_SOCIAL || !e.social));
+  const sig = map.getZoom() + "|" + items.map((e) => e.id + (e.verification || {}).label).join(",");
+  if (sig === lowSig) return;   // nothing changed: keep any open popup instead of redrawing every refresh
+  lowSig = sig; lowLayer.clearLayers();
+  const cell = 40 / Math.pow(2, map.getZoom());   // grid shrinks as you zoom in, so piles split into separate markers
+  const groups = new Map();
+  for (const e of items) {
+    const k = `${Math.floor(e.geo.lat / cell)}:${Math.floor(e.geo.lon / cell)}:${e.geo.approx ? "a" : "c"}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(e);
+  }
+  for (const g of groups.values()) {
+    g.sort((x, y) => y.published.localeCompare(x.published));
+    const lat = g.reduce((s, e) => s + e.geo.lat, 0) / g.length, lon = g.reduce((s, e) => s + e.geo.lon, 0) / g.length;
+    const counts = {}; g.forEach((e) => { counts[e.lowtrust.tier] = (counts[e.lowtrust.tier] || 0) + 1; });
+    const tier = Object.keys(counts).sort((x, y) => counts[y] - counts[x] || y.localeCompare(x))[0];
+    const approx = g.every((e) => e.geo.approx), size = 18 + Math.min(g.length, 12) * 1.5;
+    const icon = L.divIcon({ className: "", iconSize: [size, size], html: `<div class="lt-mk t-${tier}${approx ? " approx" : ""}" style="width:${size}px;height:${size}px" title="${g.length} low-trust report${g.length > 1 ? "s" : ""}">${g.length > 1 ? g.length : "<i></i>"}</div>` });
+    L.marker([lat, lon], { icon, zIndexOffset: -200, keyboard: true, title: `${g.length} low-trust report${g.length > 1 ? "s" : ""}` }).addTo(lowLayer).bindPopup(lowPopup(g), { maxWidth: 300, minWidth: 220, className: "lt-popup", autoPanPaddingTopLeft: window.innerWidth < 700 ? [10, 120] : [20, 210], autoPanPaddingBottomRight: [20, 40] });
+  }
+}
+function lowPopup(g) {
+  const place = [...new Set(g.map((e) => e.geo.name))].slice(0, 3).join(" · ");
+  const rows = g.slice(0, 6).map((e) => {
+    const lt = e.lowtrust, v = e.verification || { label: "unverified" }, a = AUTH[v.label] || AUTH.unverified;
+    return `<div class="lt-item"><div class="lt-meta"><b>${esc(e.source)}</b> <span class="tag">${esc(lt.platform)}</span> <span class="tag tier-${esc(lt.tier)}">Tier ${esc(lt.tier)}</span> <span class="tag auth-${a[0]}">${esc(a[1])}</span>${lt.lang !== "en" ? ` <span class="tag lang">${lt.lang.toUpperCase()}${lt.translated ? " → EN" : " · original"}</span>` : ""}</div>
+      <div class="lt-title">${esc(e.title)}</div>${e.summary && e.summary !== e.title ? `<div class="lt-sum">${esc(e.summary)}</div>` : ""}
+      <div class="lt-foot"><span title="${esc(new Date(e.published).toLocaleString())}">${timeAgo(e.published)}</span> · ${e.geo.approx ? `<span class="lt-approx" title="Only a country or region could be identified">≈ approximate: ${esc(e.geo.precision)}-level</span>` : esc(e.geo.name)} · <a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></div></div>`;
+  }).join("");
+  return `<div class="lt-pop"><div class="lt-head">${g.length} unverified low-trust report${g.length > 1 ? "s" : ""} · ${esc(place)}</div>${rows}${g.length > 6 ? `<div class="muted">+${g.length - 6} more: zoom in or open the feed</div>` : ""}<div class="lt-note">Location is read from place names in the text, not from the source. Not counted toward market impact.</div></div>`;
+}
+map.on("zoomend", () => { if (SHOW_LOW) drawLowMarkers(); });
+
 const visibleEvents = () => (SHOW_LOW ? EVENTS.concat(LOWTRUST) : EVENTS).filter((e) => SHOW_SOCIAL || !e.social);
 function eventsFor(id) { return visibleEvents().filter((e) => e.poi_ids.includes(id)); }
 function recentCount(id) { return eventsFor(id).length; }
@@ -147,7 +192,9 @@ function renderFeed() {
   const src = $("#fSrc").value, au = $("#fAuth").value;
   const q = $("#q").value.toLowerCase(), r = $("#fRegion").value, a = $("#fAsset").value, imp = $("#fImpact").value, sort = $("#fSort").value, seed = $("#fSeed").checked;
   const cat = $("#fCat") ? $("#fCat").value : "", cls = $("#fClass") ? $("#fClass").value : "";
-  let list = visibleEvents().filter((e) => (seed || !e.seed) && (!src || (src === "lowtrust" ? !!e.lowtrust : src === "social" ? !!e.social : src === "news" ? !(e.social || e.lowtrust) : (e.social && (e.social.platform || "").toLowerCase() === src))) && (!au || ((e.social || e.lowtrust) && (e.verification || {}).label === au)) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls));
+  const pred = (e) => (seed || !e.seed) && (!src || (src === "lowtrust" ? !!e.lowtrust : src === "social" ? !!e.social : src === "news" ? !(e.social || e.lowtrust) : (e.social && (e.social.platform || "").toLowerCase() === src))) && (!au || ((e.social || e.lowtrust) && (e.verification || {}).label === au)) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls);
+  let list = visibleEvents().filter(pred);
+  drawLowMarkers((e) => pred(e) && (!imp || e[imp.split(":")[0]].dir === imp.split(":")[1]));
   if (imp) { const [k, d] = imp.split(":"); list = list.filter((e) => e[k].dir === d); }
   const strength = (e) => Math.max(e.oil.dir !== "neutral" ? CONFW[e.oil.conf] : 0, e.defense.dir !== "neutral" ? CONFW[e.defense.conf] : 0);
   list.sort((x, y) => sort === "old" ? x.published.localeCompare(y.published) : sort === "conf" ? strength(y) - strength(x) || y.published.localeCompare(x.published) : y.published.localeCompare(x.published));
@@ -208,13 +255,13 @@ async function loadLow(force = false) {
     LOWMETA = r; LOWTRUST = SHOW_LOW ? r.items : [];
   } catch (_) { LOWMETA = null; LOWTRUST = []; }
   const st = $("#lowStat");
-  if (st) { st.hidden = !(LOWMETA && SHOW_LOW); if (LOWMETA) st.textContent = `${LOWMETA.count} items · ${LOWMETA.sources_ok}/${LOWMETA.sources_total} sources`; }
+  if (st) { st.hidden = !(LOWMETA && SHOW_LOW); if (LOWMETA) st.textContent = `${LOWMETA.count} items · ${LOWMETA.geolocated || 0} on map · ${LOWMETA.sources_ok}/${LOWMETA.sources_total} sources`; }
   const ab = $("#lowAbout");
   if (ab && LOWMETA) ab.innerHTML = LOWMETA.sources.map((s) => `<li><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> <span class="muted">· ${esc(s.category)} · tier ${esc(s.tier)} · ${esc(s.kind)} · ${s.ok === true ? "ok" : s.ok === false ? "unreachable, backing off" : "pending"}</span></li>`).join("") + `<li class="muted">Not included: ${(LOWMETA.excluded || []).map(esc).join("; ")}.</li>`;
 }
 function setLow(on) {
   SHOW_LOW = on; try { localStorage.setItem("osint.lowtrust.v1", on ? "1" : "0"); } catch (_) {}
-  $("#showLow").checked = on; if (!on) { LOWTRUST = []; if ($("#fSrc").value === "lowtrust") $("#fSrc").value = ""; }
+  $("#showLow").checked = on; if (!on) { LOWTRUST = []; drawLowMarkers(); if ($("#fSrc").value === "lowtrust") $("#fSrc").value = ""; }
   loadLow().then(() => { drawPois(); fillFilters(); renderFeed(); renderPlaceHint(); });
 }
 

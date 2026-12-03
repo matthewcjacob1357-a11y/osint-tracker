@@ -145,3 +145,11 @@ Nothing changes until a variable is set (for example in Render → Environment).
 | `TELEGRAM_BOT_TOKEN` | Posts from channels where you added your bot as admin | Bots cannot read other public channels, so this is only an add-on. |
 
 Every new signal has a weight in `data/risk_config.json`; missing signals are dropped and the rest renormalised, as before.
+
+### Low-trust map markers
+
+With **Low-trust sources** on, items whose text names a place also get a marker on the map: a **dashed ring colored by tier** (grey-blue C, amber D, red E), never a solid verified-event icon. A **dotted** ring means approximate (only a country or region could be identified; it sits on the country centroid). Piles are grouped on a zoom-dependent grid, so a busy city shows one numbered ring that splits as you zoom in. Click a ring for source, platform, tier, the Unverified / Likely credible badge, the (translated) text, the time and a link out. Markers follow the same source, authenticity, region and search filters as the feed, stay visible in Full map mode, and have a legend (bottom left).
+
+* **Geocoding is free and offline** (`lowgeo.py`): Gemini (inside the existing translation pass, no extra requests) only *names* places as `{name, kind, country}`; coordinates always come from the GeoNames gazetteer (`data/gazetteer.json`, built by `tools/build_gazetteer.py` from cities5000, **CC BY 4.0 © GeoNames**). When the Gemini quota is out, a text matcher reads place names directly, including Russian and Ukrainian declensions.
+* **Confidence rules.** Capitalised names only; acronyms and ambiguous words are skipped; news datelines ("Tehran, IRNA –") are ignored; national capitals count only after a locative word ("in Kyiv", not "Kyiv says"); small towns need a country context or a source country hint; roundups naming four or more places are left unpinned. Items with no confident place stay in the feed only.
+* The location comes from place names in the text, not from the source, and can be wrong (for example a person's hometown rather than the event). The popup says so.

@@ -122,3 +122,20 @@ body.fullmap header,body.fullmap aside,body.fullmap .map-ctl,body.fullmap .edget
 .ev.is-low{border-left:2px solid #b57edc}
 .orig{white-space:pre-wrap;opacity:.85}
 .srclist{padding-left:18px;font-size:12px;line-height:1.55}
+
+/* low-trust map markers */
+.lt-mk{box-sizing:border-box;border:2px dashed var(--c);border-radius:50%;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);display:flex;align-items:center;justify-content:center;font:600 10px "IBM Plex Mono",monospace;cursor:pointer;text-shadow:0 0 3px #000}
+.lt-mk i{width:5px;height:5px;border-radius:50%;background:var(--c)}
+.lt-mk.t-C,.lt-sw.t-C{--c:#9fb4c7}.lt-mk.t-D,.lt-sw.t-D{--c:#e0a85a}.lt-mk.t-E,.lt-sw.t-E{--c:#e5736f}
+.lt-mk.approx{border-style:dotted;border-width:2px;background:transparent}
+.lt-mk:hover,.lt-mk:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 35%,transparent)}
+.lt-legend{background:rgba(17,20,24,.92);border:1px solid var(--line2);color:var(--text);padding:5px 8px;font:10.5px "IBM Plex Mono",monospace;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;max-width:250px;margin-bottom:6px}
+.lt-legend[hidden]{display:none}.lt-legend em{flex-basis:100%;color:var(--muted);font-style:normal}
+.lt-sw{display:inline-block;width:11px;height:11px;border:2px dashed var(--c,#8b98a5);border-radius:50%;vertical-align:-2px;margin-right:4px}
+.lt-sw.approx{border-style:dotted;--c:#8b98a5}
+.lt-popup .leaflet-popup-content-wrapper{background:#111418;color:var(--text);border:1px solid var(--line2);border-radius:2px}
+.lt-popup .leaflet-popup-tip{background:#111418}.lt-popup .leaflet-popup-content{margin:10px 12px;font:12px/1.4 Inter,sans-serif}
+.lt-pop{max-height:min(46vh,340px);overflow:auto;padding-right:4px}.lt-head{font:600 11px "IBM Plex Mono",monospace;color:#c9a0e8;margin-bottom:6px}
+.lt-item{border-top:1px solid var(--line);padding:6px 0}.lt-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.lt-title{font-weight:600;margin:4px 0 2px}
+.lt-sum{color:var(--muted)}.lt-foot{font-size:11px;color:var(--muted);margin-top:3px}.lt-foot a{color:var(--accent)}.lt-approx{color:var(--amber)}
+.lt-note{font-size:10.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:5px;margin-top:4px}

@@ -95,7 +95,8 @@
    "url": "https://sana.sy/en/feed/",
    "link": "https://sana.sy/en/",
    "lang": "en",
-   "note": ""
+   "note": "",
+   "cc": "SY"
   },
   {
    "id": "anadolu",
@@ -179,7 +180,8 @@
    "url": "GeneralStaffZSU",
    "link": "https://t.me/s/GeneralStaffZSU",
    "lang": "uk",
-   "note": ""
+   "note": "",
+   "cc": "UA"
   },
   {
    "id": "ua_stratcom",
@@ -191,7 +193,8 @@
    "url": "AFUStratCom",
    "link": "https://t.me/s/AFUStratCom",
    "lang": "uk",
-   "note": ""
+   "note": "",
+   "cc": "UA"
   },
   {
    "id": "ua_airforce",
@@ -203,7 +206,8 @@
    "url": "kpszsu",
    "link": "https://t.me/s/kpszsu",
    "lang": "uk",
-   "note": ""
+   "note": "",
+   "cc": "UA"
   },
   {
    "id": "rybar_en",
@@ -359,7 +363,8 @@
    "url": "DeepStateUA",
    "link": "https://t.me/s/DeepStateUA",
    "lang": "uk",
-   "note": ""
+   "note": "",
+   "cc": "UA"
   },
   {
    "id": "mannie",
