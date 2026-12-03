@@ -616,6 +616,8 @@ def score(sig, horizon):
             "components": {c: round(v[0], 2) for c, v in comps.items()},
             "n_signals": sum(len(v[1]) for v in comps.values()), "top": contrib[:5], "all": contrib}
 
+# signals that are the same every day or the same for every country; a country needs 3+ other signals to be shaded
+STATIC_LIKE = {"fragility", "resource_dispute", "arms_imports", "displacement", "advisory_level", "gold", "food_prices", "defense_stocks"}
 def compute():
     with lock:
         sig = collect_signals()
@@ -624,7 +626,8 @@ def compute():
             res = {}
             for k, s in sig.items():
                 r = score(s, hz)
-                if r and r["coverage"] >= CFG["min_coverage"] and r["n_signals"] >= 4: res[k] = r
+                dyn = sum(1 for x in s if x not in STATIC_LIKE)
+                if r and r["coverage"] >= CFG["min_coverage"] and r["n_signals"] >= 4 and dyn >= 3: res[k] = r
             out[hz] = res
         RS["scores"] = out; RS["signals"] = sig; RS["generated"] = _iso()
         _append_history(sig, out)
@@ -680,8 +683,9 @@ def _runner(jobs, first_compute):
         if ran and not first_compute: _recompute()
         if first_compute and (time.time() - _last.get("compute", 0) >= mins["compute"] * 60 or not RS["scores"]):
             _recompute()
+        if first_compute and RS["scores"]:
             before = RS["gemini_last"]
-            _safe("gemini", gemini_pass)
+            _safe("gemini", gemini_pass)  # self-throttled to once per refresh_hours
             if RS["gemini_last"] != before: _recompute()
         time.sleep(30)
 
