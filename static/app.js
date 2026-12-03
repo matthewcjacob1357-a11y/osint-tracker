@@ -1,6 +1,6 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const COLORS = { base: "#58a6ff", chokepoint: "#f0b429", region: "#bc8cff", aircraft: "#3ecfcf" };
+const COLORS = { base: "#3fa7ff", chokepoint: "#e8a33d", region: "#8d86d9", aircraft: "#36c6c0" };
 const ARROW = { up: "↑", down: "↓", neutral: "→" };
 const CONFW = { low: 1, medium: 2, high: 3 };
 let POIS = [], EVENTS = [], IMPACT = {}, MARKETS = null, selected = null;
@@ -18,6 +18,7 @@ const markerById = {};
 // ---------- map ----------
 const map = L.map("map", { worldCopyJump: true, minZoom: 2, maxZoom: 9, zoomSnap: 0.5 }).setView([25, 40], 2.5);
 const esriAttr = 'Tiles &copy; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+// CARTO's free raster tiles now return an "API key required" watermark, so use Esri's free dark-gray canvas (no key).
 const dark = L.layerGroup([
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: esriAttr }),
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }),
@@ -48,7 +49,7 @@ function drawPois() {
       const s = 14 + Math.min(n, 8) * 1.5;
       m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", iconSize: [s, s], html: `<div class="poi-icon" style="width:${s}px;height:${s}px;background:${COLORS.chokepoint};transform:rotate(45deg);border:2px solid #0e1116;border-radius:3px"><span style="transform:rotate(-45deg)">${n || ""}</span></div>` }) });
     } else {
-      m = L.circleMarker([p.lat, p.lon], { radius: 5 + Math.min(n, 6), color: "#0e1116", weight: 1.5, fillColor: COLORS.base, fillOpacity: 0.95 });
+      m = L.circleMarker([p.lat, p.lon], { radius: 5 + Math.min(n, 6), color: "#0b0d10", weight: 1.5, fillColor: COLORS.base, fillOpacity: 0.95 });
     }
     m.bindTooltip(`${esc(p.name)}${n ? ` · ${n} event${n > 1 ? "s" : ""}` : ""}`);
     m.on("click", () => selectPoi(p.id, false));

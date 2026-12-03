@@ -3,37 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OSINT Tracker · US Military Posture & Markets</title>
+<title>OSINT Tracker · Map</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-  <div class="brand"><b>OSINT Tracker</b><span>Publicly reported US military posture and aircraft sightings → oil &amp; defense stocks</span></div>
+<header id="p-header" data-panel="header" data-title="Header" data-mode="hide" data-edge="top">
+  <a class="brand" href="/" title="Back to home"><b>OSINT TRACKER</b><span>Public-source military posture, risk &amp; markets</span></a>
   <div id="ticker" class="ticker"></div>
-  <div class="hdr-right"><span id="status" class="muted"></span><button id="refreshBtn" title="Pull news and prices now">Refresh</button></div>
+  <div class="hdr-right"><span id="status" class="muted mono"></span>
+    <button id="refreshBtn" title="Pull news and prices now">Refresh</button>
+    <button id="tickerBtn" class="ibtn" title="Show or hide the price ticker">Ticker</button>
+    <button id="fullBtn" class="ibtn" title="Hide every panel to see the whole map (F or H)">Full map <kbd>F</kbd></button>
+    <button class="pbtn" data-min title="Minimize header" aria-label="Minimize header">&#8211;</button></div>
 </header>
 <main>
   <section id="mapWrap">
     <div id="map"></div>
     <div class="map-ctl">
-      <div class="jump">
-        <button data-fly="world">World</button><button data-fly="hormuz">Hormuz</button><button data-fly="red-sea">Red Sea</button>
-        <button data-fly="taiwan-strait">Taiwan Strait</button><button data-fly="eastern-europe">Europe</button><button data-fly="caribbean">Caribbean</button>
-        <button data-fly="edwards">Edwards</button><button data-fly="nttr-range">Nellis range</button>
+      <div class="panel" id="p-jump" data-panel="jump" data-title="Navigate" data-mode="collapse">
+        <div class="phead"><span>Navigate</span><button class="pbtn" data-min title="Minimize" aria-label="Minimize navigate panel">&#8211;</button></div>
+        <div class="pbody jump">
+          <button data-fly="world">World</button><button data-fly="hormuz">Hormuz</button><button data-fly="red-sea">Red Sea</button>
+          <button data-fly="taiwan-strait">Taiwan Strait</button><button data-fly="eastern-europe">Europe</button><button data-fly="caribbean">Caribbean</button>
+          <button data-fly="edwards">Edwards</button><button data-fly="nttr-range">Nellis range</button>
+        </div>
       </div>
-      <div class="layers">
-        <label><input type="checkbox" data-layer="base" checked><i class="dot base"></i>Bases</label>
-        <label><input type="checkbox" data-layer="chokepoint" checked><i class="dot chokepoint"></i>Chokepoints</label>
-        <label><input type="checkbox" data-layer="region" checked><i class="dot region"></i>Reported deployment areas</label>
-        <label><input type="checkbox" data-layer="aircraft" checked><i class="dot aircraft"></i>Aircraft sightings</label>
-        <label title="Experimental per-country conflict-risk estimate from free public data. Not a prediction."><input type="checkbox" id="riskToggle"><i class="dot risk"></i>Conflict risk (experimental)</label>
-        <select id="riskHz" title="Risk horizon"><option value="short">1-7 days</option><option value="long">1-6 months</option></select>
-        <label title="Count Bluesky (and Reddit, if configured) posts in the map markers and feed"><input type="checkbox" id="showSocial" checked><i class="dot social"></i>Social posts (unverified)</label>
+      <div class="panel" id="p-layers" data-panel="layers" data-title="Layers" data-mode="collapse">
+        <div class="phead"><span>Layers</span><button class="pbtn" data-min title="Minimize" aria-label="Minimize layers panel">&#8211;</button></div>
+        <div class="pbody layers">
+          <label><input type="checkbox" data-layer="base" checked><i class="dot base"></i>Bases</label>
+          <label><input type="checkbox" data-layer="chokepoint" checked><i class="dot chokepoint"></i>Chokepoints</label>
+          <label><input type="checkbox" data-layer="region" checked><i class="dot region"></i>Reported deployment areas</label>
+          <label><input type="checkbox" data-layer="aircraft" checked><i class="dot aircraft"></i>Aircraft sightings</label>
+          <label title="Experimental per-country conflict-risk estimate from free public data. Not a prediction."><input type="checkbox" id="riskToggle"><i class="dot risk"></i>Conflict risk (experimental)</label>
+          <select id="riskHz" title="Risk horizon"><option value="short">1-7 days</option><option value="long">1-6 months</option></select>
+          <label title="Count Bluesky (and Reddit, if configured) posts in the map markers and feed"><input type="checkbox" id="showSocial" checked><i class="dot social"></i>Social posts (unverified)</label>
+        </div>
       </div>
     </div>
   </section>
-  <aside>
+  <aside id="p-side" data-panel="side" data-title="Panel" data-mode="hide" data-edge="right">
+    <div class="phead"><span>Intel panel</span><button class="pbtn" data-min title="Minimize sidebar" aria-label="Minimize sidebar">&#8211;</button></div>
     <nav class="tabs">
       <button data-tab="place" class="active">Place</button><button data-tab="feed">Event feed</button>
       <button data-tab="markets">Markets</button><button data-tab="risk">Risk</button><button data-tab="about">About</button>
@@ -112,7 +125,8 @@
   </aside>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js"></script>
-<script src="risk.js"></script>
+<script src="/app.js"></script>
+<script src="/panels.js"></script>
+<script src="/risk.js"></script>
 </body>
 </html>

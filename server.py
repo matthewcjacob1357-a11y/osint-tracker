@@ -907,6 +907,10 @@ class Handler(SimpleHTTPRequestHandler):
         path = parsed.path
         archive = urllib.parse.parse_qs(parsed.query).get("archive", ["0"])[0] == "1"
         cutoff_iso = window_cutoff().isoformat()
+        if path in ("/", "/index.html", "/home"):
+            self.path = "/home.html" + (("?" + parsed.query) if parsed.query else ""); return super().do_GET()
+        if path in ("/map", "/map/"):
+            self.path = "/map.html" + (("?" + parsed.query) if parsed.query else ""); return super().do_GET()
         if path == "/api/pois":
             with lock: evs = [e for e in state["events"].values() if archive or e["published"] >= cutoff_iso]
             counts = {}

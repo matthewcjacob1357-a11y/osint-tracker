@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSINT Tracker · Public-source posture, risk &amp; markets</title>
+<meta name="description" content="Open-source intelligence dashboard: reported military posture, experimental conflict-risk index, news feed and defense markets. Educational tool.">
+<script>
+// Old deep links (/#risk=1, /#tab=markets, /#poi=hormuz...) belong to the map app now.
+if (location.hash.length > 1) location.replace("/map" + location.hash);
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/home.css">
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div><div class="bg-scan" aria-hidden="true"></div>
+<nav class="top">
+  <a class="logo" href="/"><span class="mark"></span><b>OSINT TRACKER</b></a>
+  <div class="navlinks"><a href="/map">Map</a><a href="/map#risk=1">Conflict risk</a><a href="/map#tab=feed">Feed</a><a href="/map#tab=markets">Markets</a><a href="/map#tab=about">Method</a></div>
+  <span class="live"><i id="liveDot"></i><span id="liveTxt" class="mono">CONNECTING</span></span>
+</nav>
+<header class="hero">
+  <p class="eyebrow">Public-source intelligence · Educational</p>
+  <h1>See the world's flashpoints<br>from open sources.</h1>
+  <p class="tag">Reported military posture, aircraft sightings, an experimental conflict-risk index and defense-market signals, fused on one map from free public data.</p>
+  <div class="cta"><a class="btn primary" href="/map" id="launch">Open map <span>&rarr;</span></a><a class="btn" href="/map#risk=1">View conflict risk</a></div>
+</header>
+<section class="stats" aria-label="Live status">
+  <div class="stat"><label>Events · last 72 h</label><b id="sEvents" class="mono">&ndash;</b><small id="sSocial" class="mono">&nbsp;</small></div>
+  <div class="stat"><label>Data feeds online</label><b id="sFeeds" class="mono">&ndash;</b><small id="sFeedsNote" class="mono">&nbsp;</small></div>
+  <div class="stat"><label>Last update</label><b id="sUpdate" class="mono">&ndash;</b><small id="sUpdateAbs" class="mono">&nbsp;</small></div>
+  <div class="stat wide"><label>Highest conflict-risk index · 1-7 days <em>experimental</em></label><ol id="sRisk" class="riskrow"><li class="mono muted">loading&hellip;</li></ol></div>
+</section>
+<section class="cards">
+  <a class="card" href="/map"><span class="n mono">01</span><h3>Map</h3><p>Bases, chokepoints, reported deployment areas and public aircraft test areas, with per-place news and market-impact tags.</p><span class="go">Open &rarr;</span></a>
+  <a class="card" href="/map#risk=1"><span class="n mono">02</span><h3>Conflict Risk</h3><p>A per-country 0&ndash;100 index from ~25 free signals: news, internet outages, advisories, markets, history. An experimental estimate, not a prediction.</p><span class="go">Open &rarr;</span></a>
+  <a class="card" href="/map#tab=feed"><span class="n mono">03</span><h3>Feed</h3><p>News from defense outlets plus Bluesky posts with an authenticity check, newest first, filterable by region and impact.</p><span class="go">Open &rarr;</span></a>
+  <a class="card" href="/map#tab=markets"><span class="n mono">04</span><h3>Markets</h3><p>Oil and defense-stock prices with 1-day, 5-day and 1-month change, next to the news that may move them.</p><span class="go">Open &rarr;</span></a>
+</section>
+<section class="heads"><h2>Latest headlines</h2><ul id="heads"><li class="muted mono">loading&hellip;</li></ul></section>
+<footer>Built from public reporting and free data. Region-level only; no unit tracking. Risk scores are experimental and are not predictions, investment advice or safety guidance.</footer>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ago = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
+const j = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
+(async () => {
+  const [st, rk, ev] = await Promise.all([j("/api/status").catch(() => null), j("/api/risk?h=short").catch(() => null), j("/api/events").catch(() => null)]);
+  if (st) {
+    $("#sEvents").textContent = st.event_count ?? "–";
+    $("#sSocial").textContent = `${st.social_count || 0} social posts`;
+    const s = st.sources || {}; let on = 0, tot = 0;
+    const nf = s.news_feeds; if (nf) { on += nf.ok || 0; tot += (nf.ok || 0) + (nf.failed || 0); }
+    for (const k of ["bluesky", "reddit"]) if (s[k] && (s[k].enabled || s[k].configured)) { tot++; if (s[k].ok) on++; }
+    if (st.market_last) { tot++; on++; }
+    if (rk) for (const v of Object.values(rk.sources || {})) { tot++; if (v.ok) on++; }
+    $("#sFeeds").textContent = tot ? `${on} / ${tot}` : "–";
+    $("#sFeedsNote").textContent = `news, social, markets, risk`;
+    const last = [st.news_last, st.market_last, rk && rk.generated].filter(Boolean).sort().pop();
+    if (last) { $("#sUpdate").textContent = ago(last); $("#sUpdateAbs").textContent = new Date(last).toLocaleString([], { hour12: false }); }
+    $("#liveDot").className = "ok"; $("#liveTxt").textContent = "SYSTEMS ONLINE";
+  } else { $("#liveDot").className = "bad"; $("#liveTxt").textContent = "OFFLINE"; }
+  if (rk && rk.countries) {
+    const top = Object.entries(rk.countries).sort((a, b) => b[1].score - a[1].score).slice(0, 5);
+    $("#sRisk").innerHTML = top.length ? top.map(([k, c]) => `<li><a href="/map#risk=1&iso3=${k}"><span>${esc(c.name)}</span><b class="mono ${c.score >= 50 ? "hot" : ""}">${Math.round(c.score)}</b></a></li>`).join("") : `<li class="mono muted">still computing&hellip;</li>`;
+  } else $("#sRisk").innerHTML = `<li class="mono muted">unavailable</li>`;
+  if (ev && ev.events) {
+    const list = ev.events.filter((e) => !e.seed).slice(0, 6);
+    $("#heads").innerHTML = (list.length ? list : ev.events.slice(0, 6)).map((e) => `<li><span class="mono muted">${esc(e.seed ? e.date : ago(e.published))}</span><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a><em class="mono">${esc(e.source)}</em></li>`).join("");
+  } else $("#heads").innerHTML = `<li class="muted mono">unavailable</li>`;
+})();
+</script>
+</body>
+</html>
