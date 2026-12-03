@@ -712,14 +712,17 @@ def _safe(name, fn):
         _status(name, False, err=e)
         if "log_err" in _deps: _deps["log_err"](f"risk {name}: {e}")
 
+def _keyed(fn):
+    return lambda: fn(sys.modules[__name__])
+
 def start(**deps):
     _deps.update(deps)
     load()
     # optional keyed sources switch on automatically when their env vars exist
     if risk_keyed.enabled("firms_keyed"):
-        SLOW[:] = [(n, risk_keyed.firms_keyed) if n == "firms" else (n, f) for n, f in SLOW]
+        SLOW[:] = [(n, _keyed(risk_keyed.firms_keyed)) if n == "firms" else (n, f) for n, f in SLOW]
     for name, fn in reversed(risk_keyed.active_jobs()):  # quick keyed jobs first so they are not stuck behind the long FIRMS sweep
-        SLOW.insert(0, (name, fn)); CFG["refresh_minutes"].setdefault(name, risk_keyed.MINUTES[name])
+        SLOW.insert(0, (name, _keyed(fn))); CFG["refresh_minutes"].setdefault(name, risk_keyed.MINUTES[name])
     global JOBS
     JOBS = FAST + SLOW
     threading.Thread(target=_loop, daemon=True).start()
