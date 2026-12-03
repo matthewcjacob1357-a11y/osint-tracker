@@ -23,6 +23,12 @@ import risk
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
 STATIC = os.path.join(ROOT, "static")
+def _asset_ver():
+    files = ("static/style.css", "static/home.css", "static/app.js", "static/panels.js", "static/risk.js")
+    try: return str(int(max(os.path.getmtime(os.path.join(ROOT, f)) for f in files)))
+    except OSError: return "1"
+ASSET_VER = _asset_ver()
+
 CACHE_FILE = os.path.join(DATA, "cache.json")
 
 HOST = os.environ.get("HOST", "0.0.0.0")
@@ -902,15 +908,43 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+
+    def send_html(self, name, head_only=False):
+        path = os.path.join(STATIC, name)
+        try:
+            text = open(path, encoding="utf-8").read().replace("__ASSET_V__", ASSET_VER)
+        except OSError:
+            return self.send_json({"error": "not found"}, 404)
+        body = text.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(body)
+
+    def route_page(self, path, head_only=False):
+        if path in ("/", "/index.html", "/home"):
+            return self.send_html("home.html", head_only)
+        if path in ("/map", "/map/", "/map.html"):
+            return self.send_html("map.html", head_only)
+        return False
+
+    def do_HEAD(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if self.route_page(parsed.path, head_only=True) is not False:
+            return
+        return super().do_HEAD()
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         archive = urllib.parse.parse_qs(parsed.query).get("archive", ["0"])[0] == "1"
         cutoff_iso = window_cutoff().isoformat()
-        if path in ("/", "/index.html", "/home"):
-            self.path = "/home.html" + (("?" + parsed.query) if parsed.query else ""); return super().do_GET()
-        if path in ("/map", "/map/"):
-            self.path = "/map.html" + (("?" + parsed.query) if parsed.query else ""); return super().do_GET()
+        if self.route_page(path) is not False:
+            return
         if path == "/api/pois":
             with lock: evs = [e for e in state["events"].values() if archive or e["published"] >= cutoff_iso]
             counts = {}
