@@ -4,6 +4,8 @@ const COLORS = { base: "#3fa7ff", chokepoint: "#e8a33d", region: "#8d86d9", airc
 const ARROW = { up: "↑", down: "↓", neutral: "→" };
 const CONFW = { low: 1, medium: 2, high: 3 };
 let POIS = [], EVENTS = [], IMPACT = {}, MARKETS = null, selected = null;
+let LOWTRUST = [], LOWMETA = null, SHOW_LOW = false;
+try { SHOW_LOW = localStorage.getItem("osint.lowtrust.v1") === "1"; } catch (_) {}
 let ARCHIVE = false, SHOW_SOCIAL = true, STATUS = {}, WINDOW_H = 72, ARCHIVED_N = 0;
 const AUTH = { likely_credible: ["ok", "Likely credible"], unverified: ["unv", "Unverified"], likely_fake: ["bad", "Likely fake or recycled"] };
 function timeAgo(iso) {
@@ -27,7 +29,7 @@ const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZ
 L.control.layers({ "Dark (Esri)": dark, "Street (OpenStreetMap)": osm }, null, { position: "bottomleft" }).addTo(map);
 Object.values(layers).forEach((l) => l.addTo(map));
 
-const visibleEvents = () => EVENTS.filter((e) => SHOW_SOCIAL || !e.social);
+const visibleEvents = () => (SHOW_LOW ? EVENTS.concat(LOWTRUST) : EVENTS).filter((e) => SHOW_SOCIAL || !e.social);
 function eventsFor(id) { return visibleEvents().filter((e) => e.poi_ids.includes(id)); }
 function recentCount(id) { return eventsFor(id).length; }
 
@@ -68,12 +70,22 @@ function flyTo(id, instant = false) {
 
 // ---------- rendering ----------
 function tagHtml(e) {
+  if (e.lowtrust) return `<div class="tags"><span class="tag" title="Low-trust items never move oil or defense tags">No market tags</span><span class="tag">${esc(e.asset_type)}</span>${e.regions.map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</div>`;
   const t = (k, label) => `<span class="tag ${e[k].dir}">${label} ${ARROW[e[k].dir]} · ${e[k].conf}</span>`;
   const cls = e.sighting_class ? `<span class="tag aircraft">${esc(e.sighting_class)}</span>` : "";
   const tick = (e.tickers || []).map((tk) => `<span class="tag ${tk.dir}" title="${esc(tk.note || tk.name)}">${esc(tk.symbol)} ${ARROW[tk.dir] || "→"}</span>`).join("");
   return `<div class="tags">${t("oil", "Oil")}${t("defense", "Defense")}<span class="tag">${esc(e.asset_type)}</span>${cls}${e.regions.map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</div>${tick ? `<div class="tickers">${tick}</div>` : ""}`;
 }
+const LANG = { ru: "Russian", uk: "Ukrainian", ar: "Arabic", en: "English" };
+function lowHtml(e) {
+  const v = e.verification || { label: "unverified", reasons: [] }, lt = e.lowtrust;
+  const orig = lt.original ? `<li><b>Original (${esc(LANG[lt.lang] || lt.lang)}):</b> <span class="orig" lang="${esc(lt.lang)}">${esc(lt.original)}</span></li>` : "";
+  return `<details class="auth ${(AUTH[v.label] || AUTH.unverified)[0]}"><summary>Source & verification · ${esc((AUTH[v.label] || AUTH.unverified)[1])}</summary>
+    <ul>${(v.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("")}${orig}</ul>
+    <p class="muted">Lean: ${esc(lt.lean)}. Low-trust sources are <b>never counted toward market impact or the risk index</b>. “Likely credible” only means mainstream outlets in this app reported a matching story, not that this source's framing is right. Open the source and compare outlets.</p></details>`;
+}
 function authHtml(e) {
+  if (e.lowtrust) return lowHtml(e);
   if (!e.social) return "";
   const v = e.verification || { label: "unverified", reasons: [], checks: {} };
   const imgs = (e.social.images || []).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">attached image (unverified)</a> · <a href="https://lens.google.com/uploadbyurl?url=${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">reverse-image search</a>`).join("<br>");
@@ -90,9 +102,11 @@ function eventHtml(e, showPlaces = true) {
   const when = e.seed ? `<span title="Curated background story">${esc(e.date)} · curated</span>` : `<span title="${esc(new Date(e.published).toLocaleString())}">${timeAgo(e.published)}</span>`;
   const plat = (e.social && e.social.platform) || (e.source_class || "Social").replace(/^Social · /, "") || "social";
   const soc = e.social ? `<span class="tag social" title="User-generated post, not verified reporting">Social · ${esc(plat)}</span>${e.verification ? `<span class="tag auth-${(AUTH[e.verification.label] || AUTH.unverified)[0]}">${esc((AUTH[e.verification.label] || AUTH.unverified)[1])}</span>` : ""}` : "";
-  return `<div class="ev${e.social ? " is-social" : ""}${e.archive ? " archived" : ""}">
+  const lt = e.lowtrust;
+  const low = lt ? `<span class="tag low" title="${esc(lt.lean)}">Low-trust · ${esc(lt.category)}</span><span class="tag tier-${esc(lt.tier)}" title="${{ C: "credible but biased", D: "propaganda or partisan", E: "rumor-prone" }[lt.tier]}">Tier ${esc(lt.tier)}</span><span class="tag">${esc(lt.platform)}</span>${e.verification ? `<span class="tag auth-${(AUTH[e.verification.label] || AUTH.unverified)[0]}">${esc((AUTH[e.verification.label] || AUTH.unverified)[1])}</span>` : ""}${lt.lang !== "en" ? `<span class="tag lang" title="${lt.translated ? "Machine-translated to English; original text in the details" : "Not translated yet (translation quota); showing the original"}">${lt.lang.toUpperCase()}${lt.translated ? " → EN" : " · original"}</span>` : ""}` : "";
+  return `<div class="ev${e.social ? " is-social" : ""}${lt ? " is-low" : ""}${e.archive ? " archived" : ""}">
     <h4><a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a></h4>
-    <div class="meta">${when}<span>· ${esc(e.source)}</span>${places ? `<span>· ${places}</span>` : ""}${e.archive ? `<span class="tag">archive</span>` : ""}${soc}</div>
+    <div class="meta">${when}<span>· ${esc(e.source)}</span>${places ? `<span>· ${places}</span>` : ""}${e.archive ? `<span class="tag">archive</span>` : ""}${soc}${low}</div>
     ${e.summary && e.summary !== e.title ? `<p>${esc(e.summary)}</p>` : ""}
     ${tagHtml(e)}
     <p class="why">Why: ${esc(e.reasoning)} <i>(${esc(e.tagger || "")})</i></p>
@@ -133,7 +147,7 @@ function renderFeed() {
   const src = $("#fSrc").value, au = $("#fAuth").value;
   const q = $("#q").value.toLowerCase(), r = $("#fRegion").value, a = $("#fAsset").value, imp = $("#fImpact").value, sort = $("#fSort").value, seed = $("#fSeed").checked;
   const cat = $("#fCat") ? $("#fCat").value : "", cls = $("#fClass") ? $("#fClass").value : "";
-  let list = visibleEvents().filter((e) => (seed || !e.seed) && (!src || (src === "social" ? !!e.social : src === "news" ? !e.social : (e.social && (e.social.platform || "").toLowerCase() === src))) && (!au || (e.social && (e.verification || {}).label === au)) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls));
+  let list = visibleEvents().filter((e) => (seed || !e.seed) && (!src || (src === "lowtrust" ? !!e.lowtrust : src === "social" ? !!e.social : src === "news" ? !(e.social || e.lowtrust) : (e.social && (e.social.platform || "").toLowerCase() === src))) && (!au || ((e.social || e.lowtrust) && (e.verification || {}).label === au)) && (!q || (e.title + " " + e.summary).toLowerCase().includes(q)) && (!r || e.regions.includes(r)) && (!a || e.asset_type === a) && (!cat || (e.category || (e.sighting_class ? "aircraft" : "posture")) === cat) && (!cls || e.sighting_class === cls));
   if (imp) { const [k, d] = imp.split(":"); list = list.filter((e) => e[k].dir === d); }
   const strength = (e) => Math.max(e.oil.dir !== "neutral" ? CONFW[e.oil.conf] : 0, e.defense.dir !== "neutral" ? CONFW[e.defense.conf] : 0);
   list.sort((x, y) => sort === "old" ? x.published.localeCompare(y.published) : sort === "conf" ? strength(y) - strength(x) || y.published.localeCompare(x.published) : y.published.localeCompare(x.published));
@@ -142,6 +156,7 @@ function renderFeed() {
   const notes = [];
   if (rd && rd.configured && !rd.ok) notes.push("Reddit: " + (rd.note || "not available"));
   if (bk && bk.enabled && !bk.ok) notes.push("Bluesky: " + (bk.note || "not available"));
+  if (SHOW_LOW && LOWMETA) notes.push(`Low-trust sources are ON (${LOWMETA.count} items, ${LOWMETA.sources_ok}/${LOWMETA.sources_total} sources reachable). Everything from them is Unverified unless mainstream outlets corroborate it, and none of it moves market tags or the risk index.`);
   const rdNote = notes.length ? `<div class="banner">${notes.map(esc).join("<br>")}</div>` : "";
   const arch = !ARCHIVE && ARCHIVED_N ? ` · ${ARCHIVED_N} older background stor${ARCHIVED_N === 1 ? "y" : "ies"} hidden (tick “Show archive” to see them)` : "";
   $("#feed").innerHTML = rdNote + (list.length ? `<div class="muted" style="margin-bottom:6px">${list.length} events · newest first · only the last ${WINDOW_H}h${arch}</div>` + list.map((e) => eventHtml(e)).join("") : `<div class="empty">No events match these filters in the last ${WINDOW_H}h${arch}.</div>`);
@@ -186,11 +201,29 @@ function showTab(name) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
 }
 
+// ---------- low-trust sources (experimental, off by default) ----------
+async function loadLow(force = false) {
+  try {
+    const r = await fetch(`/api/lowtrust${SHOW_LOW ? "" : "?meta=1"}`).then((x) => x.json());
+    LOWMETA = r; LOWTRUST = SHOW_LOW ? r.items : [];
+  } catch (_) { LOWMETA = null; LOWTRUST = []; }
+  const st = $("#lowStat");
+  if (st) { st.hidden = !(LOWMETA && SHOW_LOW); if (LOWMETA) st.textContent = `${LOWMETA.count} items · ${LOWMETA.sources_ok}/${LOWMETA.sources_total} sources`; }
+  const ab = $("#lowAbout");
+  if (ab && LOWMETA) ab.innerHTML = LOWMETA.sources.map((s) => `<li><a href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> <span class="muted">· ${esc(s.category)} · tier ${esc(s.tier)} · ${esc(s.kind)} · ${s.ok === true ? "ok" : s.ok === false ? "unreachable, backing off" : "pending"}</span></li>`).join("") + `<li class="muted">Not included: ${(LOWMETA.excluded || []).map(esc).join("; ")}.</li>`;
+}
+function setLow(on) {
+  SHOW_LOW = on; try { localStorage.setItem("osint.lowtrust.v1", on ? "1" : "0"); } catch (_) {}
+  $("#showLow").checked = on; if (!on) { LOWTRUST = []; if ($("#fSrc").value === "lowtrust") $("#fSrc").value = ""; }
+  loadLow().then(() => { drawPois(); fillFilters(); renderFeed(); renderPlaceHint(); });
+}
+
 // ---------- data ----------
 async function loadAll() {
   const qs = ARCHIVE ? "?archive=1" : "";
   const [pois, ev, mk, st] = await Promise.all([`/api/pois${qs}`, `/api/events${qs}`, "/api/markets", "/api/status"].map((u) => fetch(u).then((r) => r.json())));
   POIS = pois; EVENTS = ev.events; IMPACT = ev.impact; MARKETS = mk; STATUS = st; WINDOW_H = ev.window_hours || 72; ARCHIVED_N = ev.archived_count || 0;
+  await loadLow();
   drawPois(); fillFilters(); renderFeed(); renderMarkets(); renderPlaceHint();
   const t = st.news_last ? new Date(st.news_last).toLocaleTimeString() : "pending";
   const srcs = st.sources || {};
@@ -210,11 +243,15 @@ document.querySelectorAll("[data-layer]").forEach((cb) => cb.addEventListener("c
 ["#q", "#fRegion", "#fAsset", "#fImpact", "#fSort", "#fSeed", "#fCat", "#fClass", "#fSrc", "#fAuth"].forEach((s) => { const el = $(s); if (el) el.addEventListener("input", renderFeed); });
 $("#fArchive").addEventListener("change", (e) => { ARCHIVE = e.target.checked; loadAll(); });
 $("#showSocial").addEventListener("change", (e) => { SHOW_SOCIAL = e.target.checked; drawPois(); renderFeed(); renderPlaceHint(); });
+$("#showLow").checked = SHOW_LOW;
+$("#showLow").addEventListener("change", (e) => setLow(e.target.checked));
 $("#refreshBtn").addEventListener("click", async () => { $("#refreshBtn").disabled = true; await fetch("/api/refresh", { method: "POST" }); setTimeout(() => { loadAll(); $("#refreshBtn").disabled = false; }, 15000); });
 
 // deep links: #poi=hormuz, #tab=markets, #tab=feed&src=social&open=1
 loadAll().then(() => {
   const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("low") === "1" && !SHOW_LOW) setLow(true);
+  if (h.get("low") === "0" && SHOW_LOW) setLow(false);
   if (h.get("poi")) selectPoi(h.get("poi"), true, true);
   if (h.get("src")) { $("#fSrc").value = h.get("src"); renderFeed(); }
   if (h.get("auth")) { $("#fAuth").value = h.get("auth"); renderFeed(); }

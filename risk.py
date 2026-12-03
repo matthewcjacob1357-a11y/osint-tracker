@@ -5,9 +5,10 @@ country's own rolling baseline (or, for static baselines, against all countries)
 into six components; missing signals are dropped and the remaining weights renormalised. All weights
 are in data/risk_config.json. Standard library only; GPSJam uses the optional `h3` package.
 """
-import csv, gzip, io, json, math, os, re, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
+import csv, gzip, io, json, math, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 from datetime import datetime, timezone, timedelta
 
+import risk_keyed
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
 CFG = json.load(open(os.path.join(DATA, "risk_config.json")))
@@ -560,7 +561,8 @@ SHORT_LABEL = {"force_posture": "force-posture reports", "fires": "fire hotspots
     "diplomatic_downgrade": "threats / reduced relations", "military_moves_ai": "military moves (AI)", "arms_imports": "arms imports",
     "defense_stocks": "defense stocks", "oil": "oil", "gold": "gold", "currency": "currency", "food_prices": "food prices",
     "news_spike": "news volume spike", "tone_trend": "hostile news tone", "violence_trend": "violence trend",
-    "violence_level": "violence level", "fragility": "fragility", "resource_dispute": "resource dispute", "drought": "drought"}
+    "violence_level": "violence level", "fragility": "fragility", "resource_dispute": "resource dispute", "drought": "drought",
+    "acled_events": "ACLED violent events", "ucdp_deaths": "UCDP conflict deaths", "cf_outages": "Cloudflare outage reports", "notam_restrictions": "airspace-restriction NOTAMs"}
 
 def collect_signals():
     raw = RS["raw"]; sig = {k: {} for k in COUNTRIES}
@@ -591,6 +593,11 @@ def collect_signals():
         if "gold" in m: sig[k]["gold"] = m["gold"]["z"] * 0.5
         if k in m.get("fx", {}): sig[k]["currency"] = m["fx"][k]["z"]
         if "fao" in raw and k in FSI: sig[k]["food_prices"] = _clip(raw["fao"]["z"] * FSI[k] / 100.0)
+    fr = raw.get("fred", {})
+    for k in COUNTRIES:  # FRED (optional key) only fills gaps left by Yahoo Finance
+        if "brent" not in m and "brent" in fr and k in STATIC["oil_exposure"]: sig[k]["oil"] = fr["brent"]["z"] * STATIC["oil_exposure"][k]
+        if k not in m.get("fx", {}) and k in fr.get("fx", {}): sig[k]["currency"] = fr["fx"][k]["z"]
+    risk_keyed.signals(sys.modules[__name__], sig)
     for k, z in _z_cross({k: FSI[k] for k in COUNTRIES if k in FSI}).items(): sig[k]["fragility"] = z
     for k, z in _z_cross({k: STATIC["resource_dispute"].get(k, 0.0) for k in COUNTRIES}).items(): sig[k]["resource_dispute"] = z
     for k, v in raw.get("drought", {}).items(): sig[k]["drought"] = v["z"]
@@ -708,17 +715,18 @@ def _safe(name, fn):
 def start(**deps):
     _deps.update(deps)
     load()
+    # optional keyed sources switch on automatically when their env vars exist
+    if risk_keyed.enabled("firms_keyed"):
+        SLOW[:] = [(n, risk_keyed.firms_keyed) if n == "firms" else (n, f) for n, f in SLOW]
+    for name, fn in risk_keyed.active_jobs():
+        SLOW.append((name, fn)); CFG["refresh_minutes"].setdefault(name, risk_keyed.MINUTES[name])
+    global JOBS
+    JOBS = FAST + SLOW
     threading.Thread(target=_loop, daemon=True).start()
 
 # ---------------- API payloads ----------------
-SKIPPED = [
-    {"source": "FAA NOTAM API (airspace closures)", "why": "needs a free FAA API key (sign-up); skipped for now"},
+SKIPPED_STATIC = [
     {"source": "AISStream ship tracking", "why": "needs a free API key (sign-up) and a persistent websocket; also outside this app's no-transponder-tracking scope"},
-    {"source": "Cloudflare Radar", "why": "needs a free API token (sign-up); IODA covers internet outages"},
-    {"source": "UCDP API", "why": "now requires an access token (HTTP 401); GDELT material-conflict counts are used instead"},
-    {"source": "ACLED", "why": "needs a free account and key; GDELT protest and conflict counts are used instead"},
-    {"source": "NASA FIRMS area API", "why": "needs a free MAP_KEY; the keyless public 7-day CSV is used instead"},
-    {"source": "FRED API", "why": "needs a free key; currency moves come from Yahoo Finance FX instead"},
     {"source": "Google Trends (pytrends)", "why": "unofficial, blocks cloud IPs with HTTP 429; not reliable enough"},
     {"source": "SIPRI arms-transfer database", "why": "no API; a static top-10 importer list (SIPRI 2020-24 fact sheet) is used"},
 ]
@@ -735,7 +743,7 @@ def payload(horizon="short"):
                             "explain": g["explain"] if g else _template_explain(r), "explain_source": "gemini" if g else "template"}
         return {"experimental": True, "disclaimer": "Experimental estimate from public data, not a prediction. Do not use it for safety, travel or investment decisions.",
                 "horizon": hz, "horizon_label": CFG["horizons"][hz]["label"], "generated": RS["generated"],
-                "countries": countries, "sources": dict(STATUS), "skipped": SKIPPED}
+                "countries": countries, "sources": dict(STATUS), "skipped": risk_keyed.skipped() + SKIPPED_STATIC}
 
 def _template_explain(r):
     up = [t["label_short"] for t in r["top"] if t["contrib"] > 0][:3]

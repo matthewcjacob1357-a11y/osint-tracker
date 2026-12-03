@@ -1,92 +1,637 @@
 {
-  "_doc": [
-    "Conflict Risk config: every hand-set weight lives in this one file. EXPERIMENTAL ESTIMATE, NOT A PREDICTION.",
-    "Each signal is turned into a z-score (how unusual it is against that country's own rolling baseline; for static",
-    "baselines, against all countries), clipped to +/- z_clip. Component C = weighted mean of its available signals.",
-    "Risk R = sum_c W_c C_c / sum_c W_c over available components (missing signals/components are dropped and the",
-    "remaining weights renormalised). Score = 100 / (1 + exp(-(k*R - b))).",
-    "History of every signal z and score is appended daily to data/risk_history.jsonl (GET /api/risk/history) so a",
-    "logistic-regression backtest can relearn these weights later."
+ "_doc": [
+  "Conflict Risk config: every hand-set weight lives in this one file. EXPERIMENTAL ESTIMATE, NOT A PREDICTION.",
+  "Each signal is turned into a z-score (how unusual it is against that country's own rolling baseline; for static",
+  "baselines, against all countries), clipped to +/- z_clip. Component C = weighted mean of its available signals.",
+  "Risk R = sum_c W_c C_c / sum_c W_c over available components (missing signals/components are dropped and the",
+  "remaining weights renormalised). Score = 100 / (1 + exp(-(k*R - b))).",
+  "History of every signal z and score is appended daily to data/risk_history.jsonl (GET /api/risk/history) so a",
+  "logistic-regression backtest can relearn these weights later."
+ ],
+ "z_clip": 3.0,
+ "min_coverage": 0.45,
+ "horizons": {
+  "short": {
+   "label": "Short term (1-7 days)",
+   "k": 1.5,
+   "b": 1.5,
+   "components": {
+    "movement": 0.2,
+    "society": 0.2,
+    "diplomacy": 0.25,
+    "economics": 0.1,
+    "news": 0.15,
+    "history": 0.1
+   }
+  },
+  "long": {
+   "label": "Long term (1-6 months)",
+   "k": 1.5,
+   "b": 1.0,
+   "components": {
+    "movement": 0.1,
+    "society": 0.15,
+    "diplomacy": 0.15,
+    "economics": 0.15,
+    "news": 0.05,
+    "history": 0.4
+   }
+  }
+ },
+ "signals": {
+  "force_posture": {
+   "component": "movement",
+   "short": 1.0,
+   "long": 0.5,
+   "label": "Military force-posture reports (GDELT CAMEO 15: mobilisation, exercises, alerts) vs 30-day baseline"
+  },
+  "fires": {
+   "component": "movement",
+   "short": 0.7,
+   "long": 0.3,
+   "label": "NASA FIRMS fire hotspots, last day vs prior days"
+  },
+  "gps_jamming": {
+   "component": "movement",
+   "short": 1.0,
+   "long": 0.3,
+   "label": "GPSJam share of aircraft with bad GPS vs 14-day baseline"
+  },
+  "tracker_mentions": {
+   "component": "movement",
+   "short": 0.5,
+   "long": 0.2,
+   "label": "Mentions in this tracker's military/aircraft feed (72 h) vs other watched countries"
+  },
+  "internet_outages": {
+   "component": "society",
+   "short": 2.0,
+   "long": 0.5,
+   "label": "IODA internet-outage events, last 3 days vs 30-day baseline"
+  },
+  "protests": {
+   "component": "society",
+   "short": 1.0,
+   "long": 0.5,
+   "label": "Protest reports (GDELT CAMEO 14) vs 30-day baseline"
+  },
+  "hostile_tone_ai": {
+   "component": "society",
+   "short": 1.0,
+   "long": 0.5,
+   "label": "Gemini-scored hostile / dehumanising tone in recent headlines"
+  },
+  "displacement": {
+   "component": "society",
+   "short": 0.3,
+   "long": 1.0,
+   "label": "UNHCR refugees + asylum seekers + IDPs from the country (latest year, vs all countries)"
+  },
+  "advisory_change": {
+   "component": "diplomacy",
+   "short": 3.0,
+   "long": 1.0,
+   "label": "US State Dept travel-advisory level raised (or recently reissued at Level 3-4)"
+  },
+  "embassy_departure": {
+   "component": "diplomacy",
+   "short": 3.0,
+   "long": 1.0,
+   "label": "Ordered / authorised departure of US embassy staff in the advisory"
+  },
+  "advisory_level": {
+   "component": "diplomacy",
+   "short": 0.5,
+   "long": 1.0,
+   "label": "US State Dept travel-advisory level (1-4)"
+  },
+  "sanctions": {
+   "component": "diplomacy",
+   "short": 0.7,
+   "long": 0.7,
+   "label": "OFAC designation actions naming the country, last 21 days vs 90-day rate"
+  },
+  "diplomatic_downgrade": {
+   "component": "diplomacy",
+   "short": 1.0,
+   "long": 0.5,
+   "label": "Threats and reduced relations (GDELT CAMEO 13 + 16) vs 30-day baseline"
+  },
+  "military_moves_ai": {
+   "component": "diplomacy",
+   "short": 1.0,
+   "long": 0.7,
+   "label": "Gemini-flagged exercises, deployments and arms deals in recent headlines"
+  },
+  "arms_imports": {
+   "component": "diplomacy",
+   "short": 0.0,
+   "long": 0.3,
+   "label": "SIPRI top-10 arms importer 2020-24 (static)"
+  },
+  "defense_stocks": {
+   "component": "economics",
+   "short": 1.0,
+   "long": 0.5,
+   "label": "Regional defense-stock basket 5-day return minus SPY, weighted by regional exposure"
+  },
+  "oil": {
+   "component": "economics",
+   "short": 0.7,
+   "long": 0.3,
+   "label": "Brent 5-day move, weighted by the country's oil / chokepoint exposure"
+  },
+  "gold": {
+   "component": "economics",
+   "short": 0.3,
+   "long": 0.2,
+   "label": "Gold 5-day move (global fear gauge, half weight)"
+  },
+  "currency": {
+   "component": "economics",
+   "short": 0.7,
+   "long": 1.0,
+   "label": "Local currency 5-day move vs USD (weakening = up)"
+  },
+  "food_prices": {
+   "component": "economics",
+   "short": 0.2,
+   "long": 1.0,
+   "label": "FAO Food Price Index 3-month change, scaled by fragility"
+  },
+  "news_spike": {
+   "component": "news",
+   "short": 1.0,
+   "long": 0.3,
+   "label": "News volume today vs 30-day average (GDELT)"
+  },
+  "tone_trend": {
+   "component": "news",
+   "short": 1.0,
+   "long": 0.5,
+   "label": "GDELT Goldstein tone, 7-day mean vs 30-day baseline (more hostile = up)"
+  },
+  "violence_trend": {
+   "component": "history",
+   "short": 1.0,
+   "long": 0.7,
+   "label": "Material-conflict reports (GDELT QuadClass 4), 7 days vs 30-day baseline"
+  },
+  "violence_level": {
+   "component": "history",
+   "short": 0.5,
+   "long": 1.5,
+   "label": "Material-conflict reports, 30-day level vs all countries"
+  },
+  "fragility": {
+   "component": "history",
+   "short": 0.3,
+   "long": 1.5,
+   "label": "Fragile States Index 2023 total vs all countries"
+  },
+  "resource_dispute": {
+   "component": "history",
+   "short": 0.1,
+   "long": 0.7,
+   "label": "Contested resources / territory (static hand-set weight 0-1)"
+  },
+  "drought": {
+   "component": "history",
+   "short": 0.1,
+   "long": 1.0,
+   "label": "90-day rainfall at the country centroid vs the same window in the prior 10 years (Open-Meteo; drier = up)"
+  },
+  "acled_events": {
+   "component": "movement",
+   "short": 1.0,
+   "long": 0.8,
+   "label": "ACLED battles, explosions and violence against civilians (fatality-weighted), last week vs prior 8 weeks [needs ACLED_EMAIL + ACLED_PASSWORD]"
+  },
+  "ucdp_deaths": {
+   "component": "history",
+   "short": 0.6,
+   "long": 1.0,
+   "label": "UCDP GED candidate events (fatality-weighted), last 2 weeks vs prior 10 weeks [needs UCDP_TOKEN]"
+  },
+  "cf_outages": {
+   "component": "society",
+   "short": 1.0,
+   "long": 0.3,
+   "label": "Cloudflare Radar internet-outage annotations, last 3 days vs 30-day baseline [needs CLOUDFLARE_RADAR_TOKEN]"
+  },
+  "notam_restrictions": {
+   "component": "movement",
+   "short": 0.6,
+   "long": 0.3,
+   "label": "FAA NOTAMs mentioning airspace closures, danger areas, missiles, drones or GPS interference vs other countries [needs FAA_NOTAM_CLIENT_ID/SECRET]"
+  }
+ },
+ "static": {
+  "resource_dispute": {
+   "CHN": 0.8,
+   "TWN": 0.8,
+   "PHL": 0.7,
+   "VNM": 0.6,
+   "MYS": 0.4,
+   "JPN": 0.4,
+   "KOR": 0.3,
+   "PRK": 0.4,
+   "GUY": 0.7,
+   "VEN": 0.7,
+   "ETH": 0.6,
+   "EGY": 0.6,
+   "SDN": 0.6,
+   "SSD": 0.6,
+   "IND": 0.6,
+   "PAK": 0.6,
+   "ISR": 0.5,
+   "PSE": 0.6,
+   "LBN": 0.4,
+   "SYR": 0.5,
+   "CYP": 0.4,
+   "TUR": 0.4,
+   "GRC": 0.4,
+   "RUS": 0.5,
+   "UKR": 0.6,
+   "COD": 0.7,
+   "RWA": 0.5,
+   "IRN": 0.5,
+   "IRQ": 0.5,
+   "YEM": 0.5,
+   "LBY": 0.6,
+   "MLI": 0.4,
+   "NER": 0.4,
+   "AZE": 0.4,
+   "ARM": 0.4,
+   "MMR": 0.5,
+   "SOM": 0.4,
+   "ESH": 0.5,
+   "MAR": 0.4,
+   "SRB": 0.3,
+   "GEO": 0.4
+  },
+  "oil_exposure": {
+   "SAU": 0.8,
+   "IRN": 0.9,
+   "IRQ": 0.8,
+   "ARE": 0.8,
+   "KWT": 0.8,
+   "QAT": 0.8,
+   "OMN": 0.8,
+   "YEM": 0.7,
+   "EGY": 0.6,
+   "LBY": 0.8,
+   "NGA": 0.6,
+   "VEN": 0.8,
+   "RUS": 0.8,
+   "KAZ": 0.4,
+   "AZE": 0.5,
+   "DZA": 0.6,
+   "AGO": 0.5,
+   "ISR": 0.4,
+   "SDN": 0.4,
+   "SSD": 0.5,
+   "NOR": 0.3,
+   "GUY": 0.6,
+   "TUR": 0.3,
+   "DJI": 0.6,
+   "ERI": 0.5,
+   "SOM": 0.4,
+   "UKR": 0.3,
+   "SYR": 0.3,
+   "LBN": 0.2,
+   "JOR": 0.2
+  },
+  "arms_imports_sipri_2020_24_top10": [
+   "UKR",
+   "IND",
+   "QAT",
+   "SAU",
+   "PAK",
+   "JPN",
+   "AUS",
+   "EGY",
+   "USA",
+   "KWT"
   ],
-  "z_clip": 3.0,
-  "min_coverage": 0.45,
-  "horizons": {
-    "short": {"label": "Short term (1-7 days)", "k": 1.5, "b": 1.5,
-      "components": {"movement": 0.20, "society": 0.20, "diplomacy": 0.25, "economics": 0.10, "news": 0.15, "history": 0.10}},
-    "long": {"label": "Long term (1-6 months)", "k": 1.5, "b": 1.0,
-      "components": {"movement": 0.10, "society": 0.15, "diplomacy": 0.15, "economics": 0.15, "news": 0.05, "history": 0.40}}
+  "defense_baskets": {
+   "europe": [
+    "RHM.DE",
+    "BA.L",
+    "SAAB-B.ST",
+    "LDO.MI"
+   ],
+   "asia": [
+    "012450.KS",
+    "7011.T"
+   ],
+   "us": [
+    "ITA"
+   ]
   },
-  "signals": {
-    "force_posture":      {"component": "movement",  "short": 1.0, "long": 0.5, "label": "Military force-posture reports (GDELT CAMEO 15: mobilisation, exercises, alerts) vs 30-day baseline"},
-    "fires":              {"component": "movement",  "short": 0.7, "long": 0.3, "label": "NASA FIRMS fire hotspots, last day vs prior days"},
-    "gps_jamming":        {"component": "movement",  "short": 1.0, "long": 0.3, "label": "GPSJam share of aircraft with bad GPS vs 14-day baseline"},
-    "tracker_mentions":   {"component": "movement",  "short": 0.5, "long": 0.2, "label": "Mentions in this tracker's military/aircraft feed (72 h) vs other watched countries"},
-    "internet_outages":   {"component": "society",   "short": 2.0, "long": 0.5, "label": "IODA internet-outage events, last 3 days vs 30-day baseline"},
-    "protests":           {"component": "society",   "short": 1.0, "long": 0.5, "label": "Protest reports (GDELT CAMEO 14) vs 30-day baseline"},
-    "hostile_tone_ai":    {"component": "society",   "short": 1.0, "long": 0.5, "label": "Gemini-scored hostile / dehumanising tone in recent headlines"},
-    "displacement":       {"component": "society",   "short": 0.3, "long": 1.0, "label": "UNHCR refugees + asylum seekers + IDPs from the country (latest year, vs all countries)"},
-    "advisory_change":    {"component": "diplomacy", "short": 3.0, "long": 1.0, "label": "US State Dept travel-advisory level raised (or recently reissued at Level 3-4)"},
-    "embassy_departure":  {"component": "diplomacy", "short": 3.0, "long": 1.0, "label": "Ordered / authorised departure of US embassy staff in the advisory"},
-    "advisory_level":     {"component": "diplomacy", "short": 0.5, "long": 1.0, "label": "US State Dept travel-advisory level (1-4)"},
-    "sanctions":          {"component": "diplomacy", "short": 0.7, "long": 0.7, "label": "OFAC designation actions naming the country, last 21 days vs 90-day rate"},
-    "diplomatic_downgrade": {"component": "diplomacy", "short": 1.0, "long": 0.5, "label": "Threats and reduced relations (GDELT CAMEO 13 + 16) vs 30-day baseline"},
-    "military_moves_ai":  {"component": "diplomacy", "short": 1.0, "long": 0.7, "label": "Gemini-flagged exercises, deployments and arms deals in recent headlines"},
-    "arms_imports":       {"component": "diplomacy", "short": 0.0, "long": 0.3, "label": "SIPRI top-10 arms importer 2020-24 (static)"},
-    "defense_stocks":     {"component": "economics", "short": 1.0, "long": 0.5, "label": "Regional defense-stock basket 5-day return minus SPY, weighted by regional exposure"},
-    "oil":                {"component": "economics", "short": 0.7, "long": 0.3, "label": "Brent 5-day move, weighted by the country's oil / chokepoint exposure"},
-    "gold":               {"component": "economics", "short": 0.3, "long": 0.2, "label": "Gold 5-day move (global fear gauge, half weight)"},
-    "currency":           {"component": "economics", "short": 0.7, "long": 1.0, "label": "Local currency 5-day move vs USD (weakening = up)"},
-    "food_prices":        {"component": "economics", "short": 0.2, "long": 1.0, "label": "FAO Food Price Index 3-month change, scaled by fragility"},
-    "news_spike":         {"component": "news",      "short": 1.0, "long": 0.3, "label": "News volume today vs 30-day average (GDELT)"},
-    "tone_trend":         {"component": "news",      "short": 1.0, "long": 0.5, "label": "GDELT Goldstein tone, 7-day mean vs 30-day baseline (more hostile = up)"},
-    "violence_trend":     {"component": "history",   "short": 1.0, "long": 0.7, "label": "Material-conflict reports (GDELT QuadClass 4), 7 days vs 30-day baseline"},
-    "violence_level":     {"component": "history",   "short": 0.5, "long": 1.5, "label": "Material-conflict reports, 30-day level vs all countries"},
-    "fragility":          {"component": "history",   "short": 0.3, "long": 1.5, "label": "Fragile States Index 2023 total vs all countries"},
-    "resource_dispute":   {"component": "history",   "short": 0.1, "long": 0.7, "label": "Contested resources / territory (static hand-set weight 0-1)"},
-    "drought":            {"component": "history",   "short": 0.1, "long": 1.0, "label": "90-day rainfall at the country centroid vs the same window in the prior 10 years (Open-Meteo; drier = up)"}
+  "defense_exposure": {
+   "_default": [
+    "us",
+    0.2
+   ],
+   "UKR": [
+    "europe",
+    1.0
+   ],
+   "RUS": [
+    "europe",
+    1.0
+   ],
+   "BLR": [
+    "europe",
+    1.0
+   ],
+   "POL": [
+    "europe",
+    1.0
+   ],
+   "LTU": [
+    "europe",
+    1.0
+   ],
+   "LVA": [
+    "europe",
+    1.0
+   ],
+   "EST": [
+    "europe",
+    1.0
+   ],
+   "FIN": [
+    "europe",
+    0.8
+   ],
+   "MDA": [
+    "europe",
+    0.9
+   ],
+   "ROU": [
+    "europe",
+    0.7
+   ],
+   "GEO": [
+    "europe",
+    0.6
+   ],
+   "ARM": [
+    "europe",
+    0.5
+   ],
+   "AZE": [
+    "europe",
+    0.5
+   ],
+   "SRB": [
+    "europe",
+    0.4
+   ],
+   "DEU": [
+    "europe",
+    0.4
+   ],
+   "FRA": [
+    "europe",
+    0.3
+   ],
+   "GBR": [
+    "europe",
+    0.3
+   ],
+   "SWE": [
+    "europe",
+    0.6
+   ],
+   "NOR": [
+    "europe",
+    0.5
+   ],
+   "ISR": [
+    "us",
+    1.0
+   ],
+   "IRN": [
+    "us",
+    1.0
+   ],
+   "LBN": [
+    "us",
+    0.8
+   ],
+   "SYR": [
+    "us",
+    0.8
+   ],
+   "IRQ": [
+    "us",
+    0.8
+   ],
+   "YEM": [
+    "us",
+    0.8
+   ],
+   "SAU": [
+    "us",
+    0.7
+   ],
+   "PSE": [
+    "us",
+    0.8
+   ],
+   "JOR": [
+    "us",
+    0.6
+   ],
+   "ARE": [
+    "us",
+    0.6
+   ],
+   "QAT": [
+    "us",
+    0.6
+   ],
+   "EGY": [
+    "us",
+    0.5
+   ],
+   "VEN": [
+    "us",
+    0.6
+   ],
+   "CUB": [
+    "us",
+    0.4
+   ],
+   "CHN": [
+    "asia",
+    1.0
+   ],
+   "TWN": [
+    "asia",
+    1.0
+   ],
+   "PRK": [
+    "asia",
+    1.0
+   ],
+   "KOR": [
+    "asia",
+    1.0
+   ],
+   "JPN": [
+    "asia",
+    0.9
+   ],
+   "PHL": [
+    "asia",
+    0.9
+   ],
+   "VNM": [
+    "asia",
+    0.5
+   ],
+   "IND": [
+    "asia",
+    0.7
+   ],
+   "PAK": [
+    "asia",
+    0.7
+   ]
   },
-  "static": {
-    "resource_dispute": {"CHN": 0.8, "TWN": 0.8, "PHL": 0.7, "VNM": 0.6, "MYS": 0.4, "JPN": 0.4, "KOR": 0.3, "PRK": 0.4,
-      "GUY": 0.7, "VEN": 0.7, "ETH": 0.6, "EGY": 0.6, "SDN": 0.6, "SSD": 0.6, "IND": 0.6, "PAK": 0.6, "ISR": 0.5, "PSE": 0.6,
-      "LBN": 0.4, "SYR": 0.5, "CYP": 0.4, "TUR": 0.4, "GRC": 0.4, "RUS": 0.5, "UKR": 0.6, "COD": 0.7, "RWA": 0.5,
-      "IRN": 0.5, "IRQ": 0.5, "YEM": 0.5, "LBY": 0.6, "MLI": 0.4, "NER": 0.4, "AZE": 0.4, "ARM": 0.4, "MMR": 0.5,
-      "SOM": 0.4, "ESH": 0.5, "MAR": 0.4, "SRB": 0.3, "GEO": 0.4},
-    "oil_exposure": {"SAU": 0.8, "IRN": 0.9, "IRQ": 0.8, "ARE": 0.8, "KWT": 0.8, "QAT": 0.8, "OMN": 0.8, "YEM": 0.7,
-      "EGY": 0.6, "LBY": 0.8, "NGA": 0.6, "VEN": 0.8, "RUS": 0.8, "KAZ": 0.4, "AZE": 0.5, "DZA": 0.6, "AGO": 0.5,
-      "ISR": 0.4, "SDN": 0.4, "SSD": 0.5, "NOR": 0.3, "GUY": 0.6, "TUR": 0.3, "DJI": 0.6, "ERI": 0.5, "SOM": 0.4,
-      "UKR": 0.3, "SYR": 0.3, "LBN": 0.2, "JOR": 0.2},
-    "arms_imports_sipri_2020_24_top10": ["UKR", "IND", "QAT", "SAU", "PAK", "JPN", "AUS", "EGY", "USA", "KWT"],
-    "defense_baskets": {
-      "europe": ["RHM.DE", "BA.L", "SAAB-B.ST", "LDO.MI"],
-      "asia": ["012450.KS", "7011.T"],
-      "us": ["ITA"]
-    },
-    "defense_exposure": {
-      "_default": ["us", 0.2],
-      "UKR": ["europe", 1.0], "RUS": ["europe", 1.0], "BLR": ["europe", 1.0], "POL": ["europe", 1.0], "LTU": ["europe", 1.0],
-      "LVA": ["europe", 1.0], "EST": ["europe", 1.0], "FIN": ["europe", 0.8], "MDA": ["europe", 0.9], "ROU": ["europe", 0.7],
-      "GEO": ["europe", 0.6], "ARM": ["europe", 0.5], "AZE": ["europe", 0.5], "SRB": ["europe", 0.4], "DEU": ["europe", 0.4],
-      "FRA": ["europe", 0.3], "GBR": ["europe", 0.3], "SWE": ["europe", 0.6], "NOR": ["europe", 0.5],
-      "ISR": ["us", 1.0], "IRN": ["us", 1.0], "LBN": ["us", 0.8], "SYR": ["us", 0.8], "IRQ": ["us", 0.8], "YEM": ["us", 0.8],
-      "SAU": ["us", 0.7], "PSE": ["us", 0.8], "JOR": ["us", 0.6], "ARE": ["us", 0.6], "QAT": ["us", 0.6], "EGY": ["us", 0.5],
-      "VEN": ["us", 0.6], "CUB": ["us", 0.4],
-      "CHN": ["asia", 1.0], "TWN": ["asia", 1.0], "PRK": ["asia", 1.0], "KOR": ["asia", 1.0], "JPN": ["asia", 0.9],
-      "PHL": ["asia", 0.9], "VNM": ["asia", 0.5], "IND": ["asia", 0.7], "PAK": ["asia", 0.7]
-    },
-    "currency": {"RUS": "RUB", "UKR": "UAH", "TUR": "TRY", "ISR": "ILS", "EGY": "EGP", "PAK": "PKR", "IND": "INR",
-      "TWN": "TWD", "KOR": "KRW", "PHL": "PHP", "NGA": "NGN", "CHN": "CNY", "POL": "PLN", "KAZ": "KZT", "LBN": "LBP",
-      "ARG": "ARS", "COL": "COP", "VEN": "VES", "ZAF": "ZAR", "ETH": "ETB", "KEN": "KES", "IRQ": "IQD", "SAU": "SAR",
-      "BGD": "BDT", "THA": "THB", "IDN": "IDR", "VNM": "VND", "JPN": "JPY", "BRA": "BRL", "MEX": "MXN", "HUN": "HUF",
-      "GBR": "GBP", "CHE": "CHF", "NOR": "NOK", "SWE": "SEK", "AUS": "AUD", "CAN": "CAD", "MAR": "MAD", "TUN": "TND",
-      "JOR": "JOD", "GHA": "GHS", "UGA": "UGX", "TZA": "TZS", "LKA": "LKR", "CHL": "CLP", "PER": "PEN", "RWA": "RWF"},
-    "focus": ["UKR", "RUS", "BLR", "POL", "LTU", "LVA", "EST", "MDA", "GEO", "ARM", "AZE", "SRB", "ISR", "PSE", "LBN",
-      "SYR", "JOR", "IRQ", "IRN", "YEM", "SAU", "TUR", "EGY", "LBY", "SDN", "SSD", "ETH", "ERI", "SOM", "KEN", "COD",
-      "RWA", "CAF", "TCD", "NER", "MLI", "BFA", "NGA", "CMR", "MOZ", "AFG", "PAK", "IND", "MMR", "CHN", "TWN", "PRK",
-      "KOR", "JPN", "PHL", "VNM", "VEN", "COL", "HTI", "MEX", "CUB", "GUY"]
+  "currency": {
+   "RUS": "RUB",
+   "UKR": "UAH",
+   "TUR": "TRY",
+   "ISR": "ILS",
+   "EGY": "EGP",
+   "PAK": "PKR",
+   "IND": "INR",
+   "TWN": "TWD",
+   "KOR": "KRW",
+   "PHL": "PHP",
+   "NGA": "NGN",
+   "CHN": "CNY",
+   "POL": "PLN",
+   "KAZ": "KZT",
+   "LBN": "LBP",
+   "ARG": "ARS",
+   "COL": "COP",
+   "VEN": "VES",
+   "ZAF": "ZAR",
+   "ETH": "ETB",
+   "KEN": "KES",
+   "IRQ": "IQD",
+   "SAU": "SAR",
+   "BGD": "BDT",
+   "THA": "THB",
+   "IDN": "IDR",
+   "VNM": "VND",
+   "JPN": "JPY",
+   "BRA": "BRL",
+   "MEX": "MXN",
+   "HUN": "HUF",
+   "GBR": "GBP",
+   "CHE": "CHF",
+   "NOR": "NOK",
+   "SWE": "SEK",
+   "AUS": "AUD",
+   "CAN": "CAD",
+   "MAR": "MAD",
+   "TUN": "TND",
+   "JOR": "JOD",
+   "GHA": "GHS",
+   "UGA": "UGX",
+   "TZA": "TZS",
+   "LKA": "LKR",
+   "CHL": "CLP",
+   "PER": "PEN",
+   "RWA": "RWF"
   },
-  "gemini": {"top_n": 18, "headlines_per_country": 6, "refresh_hours": 6, "zero_point": 0.3, "scale": 0.2},
-  "refresh_minutes": {"gdelt": 15, "compute": 15, "advisories": 360, "ioda": 60, "ofac": 720, "markets": 60,
-    "unhcr": 1440, "fao": 1440, "drought": 1440, "firms": 360, "gpsjam": 720},
-  "gdelt_backfill_days": 30,
-  "gdelt_backfill_files_per_day": 4
+  "focus": [
+   "UKR",
+   "RUS",
+   "BLR",
+   "POL",
+   "LTU",
+   "LVA",
+   "EST",
+   "MDA",
+   "GEO",
+   "ARM",
+   "AZE",
+   "SRB",
+   "ISR",
+   "PSE",
+   "LBN",
+   "SYR",
+   "JOR",
+   "IRQ",
+   "IRN",
+   "YEM",
+   "SAU",
+   "TUR",
+   "EGY",
+   "LBY",
+   "SDN",
+   "SSD",
+   "ETH",
+   "ERI",
+   "SOM",
+   "KEN",
+   "COD",
+   "RWA",
+   "CAF",
+   "TCD",
+   "NER",
+   "MLI",
+   "BFA",
+   "NGA",
+   "CMR",
+   "MOZ",
+   "AFG",
+   "PAK",
+   "IND",
+   "MMR",
+   "CHN",
+   "TWN",
+   "PRK",
+   "KOR",
+   "JPN",
+   "PHL",
+   "VNM",
+   "VEN",
+   "COL",
+   "HTI",
+   "MEX",
+   "CUB",
+   "GUY"
+  ]
+ },
+ "gemini": {
+  "top_n": 18,
+  "headlines_per_country": 6,
+  "refresh_hours": 6,
+  "zero_point": 0.3,
+  "scale": 0.2
+ },
+ "refresh_minutes": {
+  "gdelt": 15,
+  "compute": 15,
+  "advisories": 360,
+  "ioda": 60,
+  "ofac": 720,
+  "markets": 60,
+  "unhcr": 1440,
+  "fao": 1440,
+  "drought": 1440,
+  "firms": 360,
+  "gpsjam": 720
+ },
+ "gdelt_backfill_days": 30,
+ "gdelt_backfill_files_per_day": 4
 }

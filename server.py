@@ -19,6 +19,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 import social
 import risk
+import lowtrust
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -957,6 +958,9 @@ class Handler(SimpleHTTPRequestHandler):
             shown = [dict(e, archive=e["published"] < cutoff_iso) for e in (allv if archive else fresh)]
             return self.send_json({"events": shown, "impact": impact_summary(fresh), "window_hours": MAX_AGE_HOURS,
                                    "archived_count": len(allv) - len(fresh), "server_time": now_iso()})
+        if path == "/api/lowtrust":
+            meta = urllib.parse.parse_qs(parsed.query).get("meta", [""])[0] == "1"
+            return self.send_json(lowtrust.payload(items=not meta))
         if path == "/api/risk":
             hz = urllib.parse.parse_qs(parsed.query).get("h", ["short"])[0]
             return self.send_json(risk.payload(hz))
@@ -1009,6 +1013,14 @@ def main():
             with lock: return [e for e in state["events"].values() if e["published"] >= cut]
         risk.start(events=_fresh_events, llm_chat=llm_chat, llm_enabled=bool(LLM_KEY), gnews=gnews,
                    parse_rss=parse_rss, log_err=log_err)
+    if not OFFLINE:
+        def _trusted_events():
+            cut = window_cutoff().isoformat()
+            with lock: return [e for e in state["events"].values() if e["published"] >= cut]
+        lowtrust.start(parse_rss=parse_rss, llm_chat=llm_chat, llm_enabled=bool(LLM_KEY), match_pois=match_pois,
+                       military_re=MILITARY_TERMS, aircraft_re=AIRCRAFT_TERMS, poi_ids=POI_IDS, region_of=REGION_OF,
+                       trusted_events=_trusted_events, window_cutoff=window_cutoff, log_err=log_err,
+                       throttle=LLM_THROTTLE_SEC)
     ai = f"on, {LLM_PROVIDER} / {LLM_MODEL}" if LLM_KEY else "off, keyword fallback"
     print(f"Recency window: {MAX_AGE_HOURS} h; Bluesky: {'on' if BSKY_ENABLED else 'off'}"
           f"{' (app-password search)' if BSKY_HANDLE and BSKY_APP_PASSWORD else ' (public author feeds; search if unblocked)'}; "

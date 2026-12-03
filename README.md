@@ -107,3 +107,41 @@ one-line Gemini explanation. The Risk tab ranks countries; About explains the fo
 * On the map every panel (header, ticker, navigate, layers, legend, sidebar) has a minimize button; **F** or **H** hides
   everything for a full map (Esc or the "Show panels" pill restores). State is saved in `localStorage` (`osint.panels.v1`).
 * Basemap: Esri World Dark Gray (free, no key). CARTO's free raster tiles now require a key, so they are not used.
+
+## Low-trust sources (experimental, off by default)
+
+**Layers → Low-trust sources** adds 32 less-trusted feeds. The choice is remembered in your browser (`localStorage`, key `osint.lowtrust.v1`; deep link `/map#low=1`). The code is `lowtrust.py`; the registry is `data/lowtrust_sources.json`; the API is `/api/lowtrust` (`?meta=1` for status only).
+
+| Category | Sources | Tier |
+|---|---|---|
+| State media | TASS, RIA Novosti, Anadolu (C); RT, Sputnik, CGTN, IRNA, Mehr, SANA, Press TV (D) | C/D |
+| Official (party to conflict) | Russian MoD (English), Ukraine General Staff, AFU StratCom, Ukraine Air Force | C |
+| Milblogger | Rybar (EN + RU), Dva Mayora, Fighterbomber, WarGonzo, Colonelcassad | D |
+| Partisan | The Cradle, Al Mayadeen English, Suriyakmaps, Quds News Network, MilitaryLand | C/D |
+| Aggregator | Military Informant, Intel Slava, Military Summary, Middle East Spectator | D/E |
+| OSINT | DeepState, Mannie's War Room, OSINTtechnical (Bluesky) | C |
+
+Deliberately left out: SouthFront, NewsFront and Al-Manar (US-sanctioned), KCNA Watch (feed needs a membership), Liveuamap (feed now paid), Xinhua (its RSS is frozen at 2018 items), and two Telegram channels that failed a live check (ADSBEx, now spam; Ukraine Weapons Tracker, now only a backup).
+
+* **Ingestion ($0).** Official RSS where it works; public Telegram previews (`https://t.me/s/<channel>`, plain HTML, unofficial, a browser User-Agent, at most 8 channel pages per 20-minute cycle with a one-off warm-up sweep, 2 s between pages, per-source exponential back-off up to 6 h); Bluesky's public API for OSINTtechnical.
+* **Badges.** Every item shows `Low-trust · <category>`, `Tier C/D/E`, platform, a verification badge and a language tag. It starts **Unverified**. It becomes **Likely credible** only if mainstream items already in the app's feeds report the same story (`social.corroborate`, ±12 h): one match for tier C, two for D and E. That says the event was reported, not that the source's framing is right.
+* **Isolation.** Low-trust items live in their own store. They never set oil/defense tags or tickers, never reach `impact_summary`, and never feed the risk index (which keeps reading trusted events only).
+* **Gemini budget.** Posts pass a keyword pre-filter first; only relevant ones go to Gemini, in batches of 6, at most 18 posts per cycle, round-robin across sources so one chatty channel cannot use the quota. Russian and Ukrainian posts are translated to English (original kept in the details). On a quota error the cycle stops spending and the item shows its original text with a language tag, then is retried next cycle.
+* **Env switches:** `LOWTRUST_ENABLED=0` (turn off ingestion), `LOWTRUST_TG_PER_CYCLE`, `LOWTRUST_AI_PER_CYCLE`, `LOWTRUST_REFRESH_MIN`, `LOWTRUST_TG_SLEEP`.
+* **Legal.** RT and Sputnik are under EU broadcast bans; reading their public RSS in the US is lawful, and the app only links back. Telegram's terms do not offer a public preview API, so treat that path as best-effort.
+
+## Optional free keys (auto-enable when the env var exists)
+
+Nothing changes until a variable is set (for example in Render → Environment). Each source then switches on at the next start and appears under Risk → data sources.
+
+| Env var(s) | Turns on | Notes |
+|---|---|---|
+| `FIRMS_MAP_KEY` | NASA FIRMS area API for the `fires` signal (VIIRS NOAA-21, then NOAA-20, then MODIS NRT) | `VIIRS_SNPP_NRT` ended 2026-11-02, so it is not used. Per-country bounding boxes keep requests well under 5,000 transactions / 10 min. |
+| `FRED_API_KEY` | FRED Brent (`DCOILBRENTEU`) and FX (`DEXCHUS`, `DEXINUS`, `DEXKOUS`, `DEXTAUS`, `DEXJPUS`, `DEXMXUS`, `DEXBZUS`, `DEXSFUS`) | Only fills gaps when Yahoo Finance returns nothing. |
+| `ACLED_EMAIL` + `ACLED_PASSWORD` (`ACLED_KEY` accepted as the password) | `acled_events` signal | ACLED now uses OAuth (email + password, 24 h token). Open-tier accounts, including personal-email ones, have no API access. If the account's data is more than 45 days behind, it is ignored. |
+| `UCDP_TOKEN` | `ucdp_deaths` signal (GED candidate events) | Sent as header `x-ucdp-access-token`. The app tries the newest candidate release (`YY.0.M`) and walks back; set `UCDP_VERSION` to pin one. |
+| `CLOUDFLARE_RADAR_TOKEN` | `cf_outages` signal (Radar outage annotations) | Token needs Account → Radar → Read. |
+| `FAA_NOTAM_CLIENT_ID` + `FAA_NOTAM_CLIENT_SECRET` | `notam_restrictions` signal | The FAA approves API clients manually. |
+| `TELEGRAM_BOT_TOKEN` | Posts from channels where you added your bot as admin | Bots cannot read other public channels, so this is only an add-on. |
+
+Every new signal has a weight in `data/risk_config.json`; missing signals are dropped and the rest renormalised, as before.
