@@ -57,7 +57,7 @@
     if (!on) return;
     if (!DATA) { st.textContent = "loading…"; return; }
     if (!DATA.available) { st.textContent = "unavailable: " + (DATA.reason || ""); return; }
-    const m = DATA.meta; st.textContent = `${m.live_cells} live + ${m.daily_cells} daily hexes${m.live_cells ? ` · ${m.live_red} red live` : " · live data warming up"}`;
+    const m = DATA.meta; st.textContent = `${m.live_cells} live + ${m.daily_cells} daily hexes${m.live_cells ? ` · ${m.live_red} red live` : ""} · live feed: ${m.live_status}`;
   }
   async function load() {
     if (!on) return;

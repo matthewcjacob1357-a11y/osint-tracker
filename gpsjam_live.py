@@ -96,9 +96,19 @@ def poll(region):
     rid, name, lat, lon = region
     _day_reset()
     if REQ["count"] >= DAILY_CAP: raise RuntimeError("daily self-imposed request cap reached")
-    if REQ["remaining"] is not None and REQ["remaining"] < MIN_REMAINING: raise RuntimeError("adsb.lol quota nearly used up")
+    if REQ["remaining"] is not None and 0 < REQ["remaining"] < MIN_REMAINING: raise RuntimeError("adsb.lol quota nearly used up")
+    if _now() < REQ["pause_until"]: raise RuntimeError("paused after HTTP 429 (adsb.lol rate limit), retrying later")
     REQ["count"] += 1
-    data, hdr = _http(f"https://api.adsb.lol/v2/point/{lat}/{lon}/250")
+    try:
+        data, hdr = _http(f"https://api.adsb.lol/v2/point/{lat}/{lon}/250")
+    except urllib.error.HTTPError as e:
+        if e.code == 429:   # shared hosting IPs can already be over adsb.lol's per-IP quota: back off hard, 30 min doubling to 6 h
+            REQ["fails"] = REQ.get("fails", 0) + 1
+            REQ["pause_until"] = _now() + min(6 * 3600, 1800 * 2 ** (REQ["fails"] - 1)); REQ["remaining"] = 0
+            REG[rid]["rate_limited"] = True
+        raise
+    REQ["fails"] = 0; REQ["remaining"] = None
+    REG[rid]["rate_limited"] = False
     try: REQ["remaining"] = int(hdr.get("x-ratelimit-remaining"))
     except (TypeError, ValueError): pass
     ac = json.loads(data).get("ac", [])
@@ -190,6 +200,7 @@ def payload(bbox=None, zoom=3):
                 "live_cells": len(live_rows), "daily_cells": sum(1 for r in rows if r[5] == "d"), "total_cells": len(rows),
                 "live_red": sum(1 for r in live_rows if r[3] > 10), "live_yellow": sum(1 for r in live_rows if 2 <= r[3] <= 10),
                 "daily_date": DAILY["date"], "daily_error": DAILY["error"], "regions": regions,
+                "live_status": ("rate-limited by adsb.lol for this server's IP; showing GPSJAM daily data" if _now() < REQ["pause_until"] else "ok" if any(REG[r[0]]["ok"] for r in REGIONS) else "warming up"),
                 "requests_today": REQ["count"], "request_cap": DAILY_CAP, "adsb_remaining": REQ["remaining"],
                 "generated": _iso(), "sent": len(sel),
                 "hotspots": [{"lat": r[1], "lon": r[2], "pct": r[3], "n": r[4], "src": "live" if r[5] == "l" else "gpsjam daily", "near": nm} for r, nm in hot]}
@@ -213,6 +224,7 @@ def load():
             if k in REG: REG[k].update(v)
         r = d.get("req") or {}
         if r.get("day") == time.strftime("%Y-%m-%d", time.gmtime()): REQ.update(count=r.get("count", 0), remaining=r.get("remaining"))
+        REQ.update(fails=r.get("fails", 0), pause_until=r.get("pause_until", 0.0))
 
 def _loop(log_err):
     time.sleep(15)
