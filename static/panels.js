@@ -5,7 +5,7 @@
   try { S = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { S = {}; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   const reg = {};
-  if (!localStorage.getItem(KEY) && (window.innerWidth || 0) < 820) { S.jump = true; S.layers = true; }
+  if (!localStorage.getItem(KEY) && (window.innerWidth || 0) < 820) { S.jump = true; S.layers = true; S.gpslegend = true; }
   let raf = 0;
   function fit() {
     cancelAnimationFrame(raf);

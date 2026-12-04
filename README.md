@@ -163,3 +163,13 @@ Every non-English item, in the low-trust feed and the main feed, is shown in Eng
 * **Cache**: translations are cached by content hash in `data/translate_cache.json` (14-day expiry, 6,000 entries), so nothing is translated twice. On Render's free plan the disk is wiped on redeploy, so the first cycle after a deploy re-translates the current window.
 * **Geocoding** reads the English translation and the original text together, so a place spelled either way is found.
 * **Not self-hosted**: Argos/LibreTranslate need hundreds of MB of RAM and model downloads, which the free 512 MB plan cannot hold. The Google endpoint is unofficial and can be throttled or changed without notice; the other engines are the safety net.
+
+## GPS interference layer (experimental inference, off by default)
+Layers → **GPS interference**. H3 resolution-4 hexes (~1,700 km²) are shaded green (<2%), yellow (2-10%) or red (>10%) by the share of aircraft reporting degraded position accuracy (ADS-B NACp < 8, same rule as GPSJAM). It is an inference, **not proof of jamming**: weak receivers, old avionics and small samples produce the same signature.
+
+- **Live:** `gpsjam_live.py` polls [adsb.lol](https://api.adsb.lol) (no key, 500 requests/day per IP) with 10 wide-radius (250 nm) queries over hotspot regions, one query every ~40 s tick per due region, each region about hourly (≈260 requests/day; self-cap 320, and it stops if adsb.lol reports <60 left). Airborne ADS-B aircraft only (no MLAT/TIS-B). Distinct aircraft are aggregated per hex over a rolling 12 h window; a live hex needs ≥3 aircraft (≥8 where GPSJAM's file also covers it).
+- **Fallback:** GPSJAM's latest daily H3 file (hexes with ≥10 aircraft), refreshed every 6 h. adsb.lol's community coverage is thin outside Europe, so the daily file fills most of the map; live hexes are drawn with a thin outline.
+- The map requests only the visible bounding box (`/api/gpsjam?bbox=…&z=…`); the world view sends only yellow/red hexes. Hex outlines are drawn in the browser with h3-js (CDN). Needs the `h3` package on the server.
+- Env knobs: `GPSJAM_ENABLED=0`, `GPSJAM_WINDOW_H`, `GPSJAM_MIN_AIRCRAFT`, `GPSJAM_POLL_MIN`, `GPSJAM_MAX_REQ_DAY`.
+- The Conflict Risk engine keeps using its own GPSJAM daily signal; the live share is not fed into it (too thin to be a stable z-score input).
+- Attribution: daily fallback data from [GPSJAM.org](https://gpsjam.org) (John Wiseman); live data from adsb.lol (ODbL).

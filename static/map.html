@@ -42,6 +42,8 @@
           <select id="riskHz" title="Risk horizon"><option value="short">1-7 days</option><option value="long">1-6 months</option></select>
           <label class="lowlabel" title="Experimental: state media, official parties to a conflict, milbloggers, partisan outlets and OSINT accounts. Off by default. Shown as Unverified and never counted toward market impact or the risk index."><input type="checkbox" id="showLow"><i class="dot low"></i>Low-trust sources (experimental)</label>
           <span class="lowstat" id="lowStat" hidden></span>
+          <label title="Experimental inference: H3 hexes shaded by the share of aircraft reporting degraded GPS accuracy (live adsb.lol, with GPSJAM daily data as fallback). Off by default. Not proof of jamming."><input type="checkbox" id="showGps"><i class="dot gps"></i>GPS interference (experimental)</label>
+          <span class="lowstat" id="gpsStat" hidden></span>
           <label title="Count Bluesky (and Reddit, if configured) posts in the map markers and feed"><input type="checkbox" id="showSocial" checked><i class="dot social"></i>Social posts (unverified)</label>
         </div>
       </div>
@@ -110,6 +112,7 @@
       <p><b>1. Signals become z-scores.</b> Each signal is compared with the country's own recent baseline: <code>z = (x − mean<sub>baseline</sub>) / sd<sub>baseline</sub></code>, clipped to ±3. Baselines are 30 days for news-derived counts, 14 days for GPS jamming, about 6 days for fire hotspots, 30 days for internet outages and 90 days for sanctions and markets. Static baselines (Fragile States Index, displacement, resource disputes, arms imports) are compared with all countries instead.</p>
       <p><b>2. Six components.</b> Each component is the weighted mean of the signals it has: <code>C<sub>c</sub> = Σ<sub>s</sub> w<sub>s</sub> z<sub>s</sub> / Σ<sub>s</sub> w<sub>s</sub></code>.</p>
       <ul>
+        <li><b>GPS interference layer (experimental):</b> optional map layer of H3 hexes shaded by the share of aircraft reporting degraded GPS accuracy (live adsb.lol, GPSJAM daily as fallback). An inference, not proof of jamming.</li>
         <li><b>M, Movement:</b> force-posture reports (GDELT CAMEO 15), NASA FIRMS fire hotspots, GPSJam GPS interference, and mentions in this tracker's military and aircraft feed.</li>
         <li><b>S, Society:</b> IODA internet outages, protests (GDELT CAMEO 14), Gemini-scored hostile or dehumanising tone, and UNHCR displacement.</li>
         <li><b>D, Diplomacy:</b> US travel-advisory level, level changes, ordered or authorised embassy departures, OFAC designations, threats and reduced relations (CAMEO 13 and 16), Gemini-flagged exercises, deployments and arms deals, and SIPRI top-10 arms importers.</li>
@@ -136,5 +139,7 @@
 <script src="/app.js?v=__ASSET_V__"></script>
 <script src="/panels.js?v=__ASSET_V__"></script>
 <script src="/risk.js?v=__ASSET_V__"></script>
+<script src="https://unpkg.com/h3-js@4.1.0/dist/h3-js.umd.js"></script>
+<script src="/gpsjam.js?v=__ASSET_V__"></script>
 </body>
 </html>

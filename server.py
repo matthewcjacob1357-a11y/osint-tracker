@@ -21,6 +21,7 @@ import social
 import risk
 import lowtrust
 import translate
+import gpsjam_live
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -986,6 +987,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/lowtrust":
             meta = urllib.parse.parse_qs(parsed.query).get("meta", [""])[0] == "1"
             return self.send_json(lowtrust.payload(items=not meta))
+        if path == "/api/gpsjam":
+            q = urllib.parse.parse_qs(parsed.query)
+            try:
+                bb = [float(x) for x in q.get("bbox", [""])[0].split(",")]
+                bb = bb if len(bb) == 4 else None
+            except ValueError: bb = None
+            try: z = float(q.get("z", ["3"])[0])
+            except ValueError: z = 3
+            return self.send_json(gpsjam_live.payload(bb, z))
         if path == "/api/risk":
             hz = urllib.parse.parse_qs(parsed.query).get("h", ["short"])[0]
             return self.send_json(risk.payload(hz))
@@ -1031,6 +1041,7 @@ def main():
     load_seed()
     load_cache()
     translate.start(llm_chat=llm_chat, llm_enabled=bool(LLM_KEY))
+    if not OFFLINE: gpsjam_live.start(log_err=log_err)
     if not OFFLINE:
         threading.Thread(target=loop, args=(refresh_news, NEWS_EVERY, "news"), daemon=True).start()
     threading.Thread(target=loop, args=(refresh_markets, MARKET_EVERY, "markets"), daemon=True).start()

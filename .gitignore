@@ -8,3 +8,5 @@ data/risk_state.json.tmp
 data/risk_history.jsonl
 data/lowtrust_cache.json
 data/translate_cache.json
+data/gpsjam_live_cache.json
+data/gpsjam_live_cache.json.tmp
