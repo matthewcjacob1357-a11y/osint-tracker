@@ -174,3 +174,5 @@ Layers → **GPS interference**. H3 resolution-4 hexes (~1,700 km²) are shaded 
 - Env knobs: `GPSJAM_ENABLED=0`, `GPSJAM_WINDOW_H`, `GPSJAM_MIN_AIRCRAFT`, `GPSJAM_POLL_MIN`, `GPSJAM_MAX_REQ_DAY`.
 - The Conflict Risk engine keeps using its own GPSJAM daily signal; the live share is not fed into it (too thin to be a stable z-score input).
 - Attribution: daily fallback data from [GPSJAM.org](https://gpsjam.org) (John Wiseman); live data from adsb.lol (ODbL).
+
+- **UCDP:** `UCDP_TOKEN` is sent as the HTTP header `x-ucdp-access-token` on every request. UCDP allows 5,000 requests/day (errors and pages count, resets midnight UTC); the tracker self-caps at 300/day (`UCDP_MAX_REQ_DAY`), paces requests 1 s apart, runs twice a day, skips candidate versions that are missing or empty in the 90-day window, and stops on 401/403/429. Without the token the source stays off and is listed as skipped.

@@ -162,34 +162,67 @@ def acled(R):
     R._status("acled", True, n=sum(len(v) for v in daily.values()), note=f"latest event {latest}")
 
 # ---------------------------------------------------------------- UCDP GED candidate
+# Token: HTTP header "x-ucdp-access-token" on every request (UCDP, Dec 2026). Quota: 5,000 requests/day incl. errors and pages,
+# reset at midnight UTC. We self-cap far below that and pace requests.
+UCDP_DAILY_CAP = int(os.environ.get("UCDP_MAX_REQ_DAY", "300"))
+UCDP_GAP = float(os.environ.get("UCDP_GAP_SEC", "1.0"))
+_ucdp_req = {"day": "", "n": 0, "last": 0.0}
+
+class UcdpError(RuntimeError): pass
+
+def _ucdp_get(R, url, tok):
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if _ucdp_req["day"] != day: _ucdp_req.update(day=day, n=0)
+    if _ucdp_req["n"] >= UCDP_DAILY_CAP: raise UcdpError(f"UCDP self-imposed daily cap reached ({UCDP_DAILY_CAP})")
+    wait = UCDP_GAP - (time.time() - _ucdp_req["last"])
+    if wait > 0: time.sleep(wait)
+    _ucdp_req["n"] += 1; _ucdp_req["last"] = time.time()
+    try:
+        return json.loads(R._get(url, timeout=60, headers={"x-ucdp-access-token": tok}, tries=2))
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            # back off until the next UTC midnight rather than burning the quota with retries
+            raise UcdpError("UCDP rate limited (HTTP 429)") from None
+        raise
+
+def _ucdp_versions(now):
+    out = []
+    if _env("UCDP_VERSION"): out.append(_env("UCDP_VERSION"))
+    yy = now.year % 100
+    for back in range(0, 6):  # candidate releases are YY.0.M; the newest one may not exist yet
+        m = now.month - back; y = yy
+        while m <= 0: m += 12; y -= 1
+        out.append(f"{y}.0.{m}")
+    seen = set(); return [v for v in out if not (v in seen or seen.add(v))]
+
 def ucdp(R):
-    tok = _env("UCDP_TOKEN"); hdr = {"x-ucdp-access-token": tok}
+    tok = _env("UCDP_TOKEN")
+    if not tok: raise UcdpError("UCDP_TOKEN not set")
     now = datetime.now(timezone.utc)
     end = now.date(); start = end - timedelta(days=90)
-    versions = []
-    if _env("UCDP_VERSION"): versions.append(_env("UCDP_VERSION"))
-    yy = now.year % 100
-    for back in range(0, 4):  # candidate releases are YY.0.M; the newest one may not exist yet
-        m = now.month - back
-        y = yy
-        if m <= 0: m += 12; y -= 1
-        versions.append(f"{y}.0.{m}")
-    data_all, used = None, None
-    for v in versions:
+    data_all, used, tried = None, None, []
+    for v in _ucdp_versions(now):
         try:
             ev, page = [], 0
-            while page < 60:
+            while page < 40:
                 url = f"https://ucdpapi.pcr.uu.se/api/gedevents/{v}?" + urllib.parse.urlencode(
                     {"pagesize": 1000, "page": page, "StartDate": str(start), "EndDate": str(end)})
-                d = json.loads(R._get(url, timeout=60, headers=hdr, tries=2))
+                d = _ucdp_get(R, url, tok)
                 ev += d.get("Result", [])
                 if not d.get("NextPageUrl"): break
                 page += 1
-            data_all, used = ev, v; break
+        except UcdpError:
+            raise
         except urllib.error.HTTPError as e:
-            if e.code in (401, 403): raise RuntimeError(f"UCDP token rejected (HTTP {e.code})") from None
-            continue
-    if data_all is None: raise RuntimeError("no UCDP candidate version answered (set UCDP_VERSION)")
+            if e.code in (401, 403): raise UcdpError(f"UCDP token rejected (HTTP {e.code})") from None
+            tried.append(f"{v}:{e.code}"); continue
+        except Exception as e:
+            tried.append(f"{v}:{type(e).__name__}"); continue
+        # A version can exist but hold nothing in the window (e.g. the annual GED release ends the previous year): keep looking.
+        if ev and max(str(e.get("date_start", ""))[:10] for e in ev) >= str(start):
+            data_all, used = ev, v; break
+        tried.append(f"{v}:empty")
+    if data_all is None: raise UcdpError("no UCDP candidate version with recent events answered (" + ", ".join(tried) + ")")
     name_to_iso = {}
     for k in R.FOCUS:
         name_to_iso[R.COUNTRIES[k]["name"].lower()] = k
@@ -204,7 +237,7 @@ def ucdp(R):
         d = str(e.get("date_start", ""))[:10]
         daily.setdefault(iso3, {}); daily[iso3][d] = daily[iso3].get(d, 0) + math.log10(1 + float(e.get("best") or 0)) + 0.3
         if latest is None or d > latest: latest = d
-    if not latest: raise RuntimeError("UCDP candidate returned no focus-country events")
+    if not latest: raise UcdpError("UCDP candidate returned no focus-country events")
     ref = datetime.strptime(latest, "%Y-%m-%d").date()
     res = {}
     for iso3 in R.FOCUS:
@@ -212,7 +245,7 @@ def ucdp(R):
         wk = [sum(d.get((ref - timedelta(days=i * 14 + j)).strftime("%Y-%m-%d"), 0) for j in range(14)) for i in range(0, 6)]
         res[iso3] = {"z": R._z_own(wk[0], wk[1:], max(1.5, math.sqrt(R._mean(wk[1:]) or 1))), "fortnight": round(wk[0], 1)}
     with R.lock: R.RS["raw"]["ucdp"] = res
-    R._status("ucdp", True, n=len(data_all), note=f"GED candidate {used}, latest event {latest}")
+    R._status("ucdp", True, n=len(data_all), note=f"GED candidate {used}, latest event {latest}, {_ucdp_req['n']} requests today")
 
 # ---------------------------------------------------------------- Cloudflare Radar
 def cloudflare(R):
