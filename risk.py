@@ -251,11 +251,39 @@ def advisories():
     _status("advisories", True, n=len(res))
 
 # ---------------- IODA internet outages (keyless) ----------------
+IODA_URL = "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events"
+IODA_DAYS = 27          # IODA now rejects windows of 28 days or more unless entity codes are given (HTTP 400)
+IODA_CHUNK = 3 * 86400  # responses are capped at 2048 events, so fetch in short chunks and merge
+IODA_CAP = 2048
+IODA_GAP = 1.0          # seconds between requests (polite, keyless public API)
+
+def _ioda_fetch(frm, until, depth=0):
+    """Events overlapping [frm, until). Splits the window if the response hits the 2048-event cap."""
+    url = IODA_URL + "?" + urllib.parse.urlencode({"from": int(frm), "until": int(until), "entityType": "country", "format": "codf", "limit": 5000})
+    data = json.loads(_get(url, timeout=60, tries=2)).get("data") or []
+    if len(data) >= IODA_CAP and depth < 4 and until - frm > 3600:
+        mid = (frm + until) / 2
+        time.sleep(IODA_GAP); left = _ioda_fetch(frm, mid, depth + 1)
+        time.sleep(IODA_GAP); right = _ioda_fetch(mid, until, depth + 1)
+        return left + right
+    return data
+
 def ioda():
-    until = int(time.time()); frm = until - 30 * 86400
-    url = ("https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events?" +
-           urllib.parse.urlencode({"from": frm, "until": until, "entityType": "country", "format": "codf", "limit": 5000}))
-    data = json.loads(_get(url, timeout=60)).get("data", [])
+    until = int(time.time()); frm = until - IODA_DAYS * 86400
+    seen, data, ok_chunks, errors = set(), [], 0, []
+    t = frm
+    while t < until:
+        t2 = min(until, t + IODA_CHUNK)
+        try:
+            for e in _ioda_fetch(t, t2):
+                k = (e.get("location"), e.get("start"), e.get("datasource"), e.get("method"))
+                if k not in seen: seen.add(k); data.append(e)
+            ok_chunks += 1
+        except Exception as ex:
+            errors.append(str(ex)[:80])
+        t = t2
+        if t < until: time.sleep(IODA_GAP)
+    if not ok_chunks: raise RuntimeError("IODA: all chunks failed: " + "; ".join(errors[:2]))
     daily = {}
     for e in data:
         iso3 = ISO2_TO_ISO3.get(str(e.get("location", "")).split("/")[-1])
@@ -270,7 +298,7 @@ def ioda():
         base = [sum(d[i:i + 3]) for i in range(3, 28, 3)]
         res[iso3] = {"z": _z_own(recent, base, 1.0), "recent": round(recent, 2)}
     with lock: RS["raw"]["ioda"] = res
-    _status("ioda", True, n=len(data))
+    _status("ioda", True, n=len(data), note=f"{IODA_DAYS}-day window in chunks" + (f"; {len(errors)} chunk(s) failed" if errors else ""))
 
 # ---------------- OFAC recent actions (keyless HTML) ----------------
 OFAC_NAMES = {"iran": "IRN", "russia": "RUS", "venezuela": "VEN", "cuba": "CUB", "north korea": "PRK", "dprk": "PRK",
